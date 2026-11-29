@@ -170,6 +170,13 @@ def series_products(out: dict[str, np.ndarray], hours) -> dict[str, np.ndarray]:
         lvl[~known] = np.nan
         res["snow_prod"] = lvl
         res["snow_prod_h"] = winter.impact_hours(np.where(np.isfinite(lvl), (lvl >= 4).astype(np.float32), np.nan))
+    # ---- crystal type: shown only where precipitation is falling and it is (almost) all snow at that time; elsewhere the cell is blank (NaN), not "no growth"
+    cry = out.get("crystal")
+    if finite(cry):
+        typ = out.get("psnow")                                              # the model's type: percent snow where precipitation falls (0 where it does not)
+        if not finite(typ):
+            typ = out.get("bsnow")                                          # no model type fields: the Bourgouin profile type (NaN where nothing falls)
+        res["crystal"] = np.where(np.isfinite(typ) & (np.nan_to_num(typ, nan=0.0) >= winter.CRYSTAL_SNOW_PCT), cry, np.nan).astype(np.float32) if finite(typ) else np.full_like(cry, np.nan)
     ps, pi, pz, pr = (out.get(k) for k in ("psnow", "psleet", "pfrzr", "prain"))
     if all(finite(a) for a in (ps, pi, pz, pr)):
         wet = (np.nan_to_num(ps) + np.nan_to_num(pi) + np.nan_to_num(pz) + np.nan_to_num(pr)) > 0

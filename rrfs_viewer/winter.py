@@ -420,6 +420,7 @@ NEEDLE_DRHO = 0.08              # excess vapour density over ice (g/m3) needed f
 SECTOR_DRHO = 0.08              # ... for sector plates (instead of plain plates) at -8..-10 and -18..-22 degC
 DENDRITE_DRHO = 0.06            # ... for dendrites at -12..-18 degC (about 104 % RH w.r.t. ice at -15 degC)
 BRANCH_MIN_DRHO = 0.02          # -12..-18 degC: between this and DENDRITE_DRHO the crystals are sector plates, below it plates
+CRYSTAL_SNOW_PCT = 90.0         # the crystal map is drawn only where precipitation falls and at least this percent of it is snow (the page cannot say anything about crystals in rain)
 CRYSTAL_MIN_DEPTH_HPA = 20.0    # less than about 200 m of ice-supersaturated air in the column: no growth layer worth classifying
 
 

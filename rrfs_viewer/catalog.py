@@ -446,6 +446,7 @@ _ADDED: tuple[Product, ...] = (
        "so a cold, dry or barely saturated layer gives plain plates or columns even at the right temperature. "
        "Each 20 hPa layer votes for its shape with a weight of its depth times its ice supersaturation, and the winner is shown; with less than about 200 m of ice-supersaturated air "
        "nothing is drawn (no growth layer). 5 Dendrites are the fluffy, high-ratio flakes that stack deep and break easily; 3 Plates and 1 Columns are denser and give lower ratios. "
+       "The map is drawn only where precipitation is falling at the valid time and at least 90 % of it is snow (the model's own type, or the profile type where that is missing); everywhere else it is blank. "
        "This is the shape as the crystals form aloft: melting, riming and clumping into aggregates nearer the ground are not included, and where the model has a warm layer or rain at the ground see the precipitation-type maps. "
        "RH is the model's grid-box value, which understates the peaks inside cloud, so branched shapes are a conservative call. "
        "Use Median for the most likely shape and Probability for the chance of branched crystals (class 4 or 5 is sector plates or dendrites).",
