@@ -902,8 +902,8 @@ function paintField(ctx, x0, y0, W, H, values, style, vw = view, ds = 1) {    //
   // ds = 2 samples every other pixel in each direction and shows each sample as a 2 x 2 block: used only while dragging or zooming on a slow device (see redraw)
   const W0 = W, H0 = H; if (ds > 1) { W = Math.ceil(W / ds); H = Math.ceil(H / ds); }
   // Values are interpolated (bilinear) first and only then put into colour classes, so no colour is ever invented and the class edges follow the
-  // interpolated field; vw.cells shows the nearest 3 km cell instead.  Bilinear never leaves the range of the four surrounding cells.
-  const t0 = performance.now(), { nx } = D.grid, g = geometry(W, H, vw), lv = style.levels, nl = lv.length, cells = vw.cells;
+  // interpolated field; vw.cells (or a class product such as the crystal type, whose codes must not blend) shows the nearest 3 km cell instead.  Bilinear never leaves the range of the four surrounding cells.
+  const t0 = performance.now(), { nx } = D.grid, g = geometry(W, H, vw), lv = style.levels, nl = lv.length, cells = vw.cells || !!style.nearest;     // style.nearest: class codes (crystal type) are never blended between cells
   const cl = values.cls;                                    // reflectivity by precipitation type: the echo is interpolated like any field, the class is chosen by vote
   const pack = c => { if (!c) return 0; const [r, gr, b] = hex(c); return (LITTLE ? (255 << 24 | b << 16 | gr << 8 | r) : (r << 24 | gr << 16 | b << 8 | 255)) >>> 0; };
   let luts = null;
