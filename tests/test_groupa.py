@@ -220,17 +220,18 @@ def member(rg):
 
 
 GROUP_A = ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "t700", "w925", "w850", "w700", "inversion", "fronto700", "wadv700", "band_pot", "csi",
-           "bsnow", "brain", "bsleet", "bfrzr", "bagree", "t_start", "t_end", "t_rate05", "t_rate10", "imp_wetwind", "imp_ice_wind", "snow_prod", "snow_prod_h")
+           "bsnow", "brain", "bsleet", "bfrzr", "bagree", "t_start", "t_end", "t_rate05", "t_rate10", "imp_wetwind", "imp_ice_wind", "snow_prod", "snow_prod_h", "crystal")
 
 
 def test_member_produces_group_a_fields(member):
     out, info = member
-    for k in ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "t700", "w925", "w850", "w700", "inversion", "fronto700", "wadv700", "bsnow", "brain"):
+    for k in ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "t700", "w925", "w850", "w700", "inversion", "fronto700", "wadv700", "bsnow", "brain", "crystal"):
         assert np.isfinite(out[k]).any(), k
     # plausibility of the invented storm
     assert 940 < np.nanmin(out["mslp"]) and np.nanmax(out["mslp"]) < 1060
     assert 100 < np.nanmin(out["thk_1000_850"]) and np.nanmax(out["thk_1000_850"]) < 160
     assert np.nanmin(out["snow_prod"]) >= 0 and np.nanmax(out["snow_prod"]) <= 5 and np.nanmax(out["snow_prod"]) >= 3     # the demo storm snows
+    assert np.nanmin(out["crystal"]) >= 0 and np.nanmax(out["crystal"]) <= 5           # a habit class, or 0 where there is no growth layer
     assert 480 < np.nanmin(out["thk_1000_500"]) and np.nanmax(out["thk_1000_500"]) < 595
     assert np.nanmin(out["thk_1000_500"] - out["thk_1000_850"] - out["thk_850_700"]) > 0      # the 700-500 hPa layer is what is left over
     tw, t2 = out["tw2"][0], out["t2"][0]
