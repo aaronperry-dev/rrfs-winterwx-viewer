@@ -24,6 +24,8 @@ Sources
   hour, ratio multiplied by ``(QPF - melt) / QPF`` and set to zero when melt exceeds QPF.  ``D`` is 15 in the NBM-team deck (marked
   the final choice) and 10 in a later talk by Cobb; see ``MELT_DENOM``.
 * Dendritic growth zone (DGZ): the layer between the -12 and -18 degC isotherms (Cobb & Waldstreicher 2005; NWS TA-1604).
+* Snow crystal habit: temperature bands of the Nakaya diagram (Bailey & Hallett 2009, J. Atmos. Sci. 66, 2888-2899; Magono & Lee 1966), branching only where the
+  air is clearly supersaturated with respect to ice (excess vapour density, see ``crystal_habit``).
 * NWS wind chill: https://www.weather.gov/safety/cold-wind-chill-chart
 * NWS blizzard criteria: sustained wind or frequent gusts >= 35 mph, falling/blowing snow reducing visibility to
   <= 1/4 mile, for >= 3 hours (e.g. https://www.weather.gov/btv/wwa_reference).
@@ -411,6 +413,96 @@ def dgz_with_lift(sat_depth, uvv_ms, threshold: float = DGZ_LIFT_MS):
 
 
 # --------------------------------------------------------------------------- wind chill, blizzard
+# --------------------------------------------------------------------------- snow crystal habit
+CRYSTAL_NAMES = ("Columns & bullets", "Needles", "Plates", "Sector plates", "Dendrites")       # ordered from the most compact to the most branched
+RV = 461.5                      # gas constant of water vapour, J/(kg K)
+NEEDLE_DRHO = 0.08              # excess vapour density over ice (g/m3) needed for needles in the -4..-6 degC band (near water saturation); below it the habit is columns
+SECTOR_DRHO = 0.08              # ... for sector plates (instead of plain plates) at -8..-10 and -18..-22 degC
+DENDRITE_DRHO = 0.06            # ... for dendrites at -12..-18 degC (about 104 % RH w.r.t. ice at -15 degC)
+BRANCH_MIN_DRHO = 0.02          # -12..-18 degC: between this and DENDRITE_DRHO the crystals are sector plates, below it plates
+CRYSTAL_MIN_DEPTH_HPA = 20.0    # less than about 200 m of ice-supersaturated air in the column: no growth layer worth classifying
+
+
+def vapor_excess_over_ice(t_c, rh_w):
+    """Excess vapour density over ice saturation, g/m3 (negative where the air is subsaturated with respect to ice); ``rh_w`` is RH w.r.t. water, %."""
+    t = np.asarray(t_c, np.float32)
+    ew = np.float32(6.112) * np.exp(np.float32(17.62) * t / (np.float32(243.12) + t))
+    ei = np.float32(6.112) * np.exp(np.float32(22.46) * t / (np.float32(272.62) + t))
+    rho_si = np.float32(1000.0 * 100.0 / RV) * ei / (t + np.float32(273.15))                # saturation vapour density over ice, g/m3
+    return (np.asarray(rh_w, np.float32) * (ew / ei) * np.float32(0.01) - np.float32(1.0)) * rho_si
+
+
+# bands of habit_code: 0 above 0 | 1 0..-4 | 2 -4..-6 | 3 -6..-8 | 4 -8..-10 | 5 -10..-12 | 6 -12..-18 | 7 -18..-22 | 8 below -22 degC (class when d_rho is below / at or above the threshold)
+_HABIT_BAND = np.concatenate([[0], np.digitize(np.arange(0, 41) + 0.0, [0.0, 4.0, 6.0, 8.0, 10.0, 12.0, 18.0, 22.0])]).astype(np.int8)     # band of -t in whole degrees (index 0: warmer than 0)
+_HABIT_THR = np.array([np.inf, np.inf, NEEDLE_DRHO, np.inf, SECTOR_DRHO, np.inf, DENDRITE_DRHO, SECTOR_DRHO, np.inf], np.float32)
+_HABIT_LO = np.array([0, 3, 1, 1, 3, 4, 3, 3, 1], np.int8)
+_HABIT_HI = np.array([0, 3, 2, 1, 4, 4, 5, 4, 1], np.int8)
+
+
+def habit_code(t_c, d_rho):
+    """Crystal habit class (1..5, see ``CRYSTAL_NAMES``; 0 = no ice growth) from temperature (degC) and the excess vapour density over ice (g/m3).
+
+    The temperature bands follow the Nakaya diagram as refined by Bailey & Hallett (2009, J. Atmos. Sci. 66, 2888-2899) and the forecaster summary in
+    Kobayashi (1961) / Magono & Lee (1966): plates 0 to -4, needles -4 to -6 (columns when the air is only slightly supersaturated), columns -6 to -8,
+    plates -8 to -10, sector plates -10 to -12, dendrites -12 to -18, plates or sector plates -18 to -22, columns and bullets colder than -22 degC.
+    The supersaturation only chooses between the neighbouring habits: it takes a lot of it to branch (dendrites, sector plates, needles).
+    """
+    t = np.asarray(t_c, np.float32)
+    d = np.asarray(d_rho, np.float32)
+    band = _HABIT_BAND[np.clip(np.floor(-t) + 1.0, 0.0, 41.0).astype(np.int16)]        # 0: above 0 degC ... 8: colder than -22 degC (class edges are whole degrees)
+    code = np.where(d >= _HABIT_THR[band], _HABIT_HI[band], _HABIT_LO[band])
+    code = np.where((band == 6) & (d >= BRANCH_MIN_DRHO) & (d < DENDRITE_DRHO), 4, code)       # -12..-18 degC: sector plates between plates and dendrites
+    return np.where(d > 0.0, code, 0).astype(np.int8)
+
+
+def crystal_habit(t_c, rh_w, levels, ps_hpa, t_sfc_c=None, rh_sfc=None, p_top: float = 500.0, step: float = 20.0, min_depth_hpa: float = CRYSTAL_MIN_DEPTH_HPA):
+    """Dominant snow crystal habit of the column from the ground to ``p_top`` -> (ny, nx) float32: 0 no growth layer, 1..5 as ``CRYSTAL_NAMES``, NaN no profile.
+
+    ``t_c`` / ``rh_w``: (L, ny, nx) temperature (degC) and RH w.r.t. water (%) on ``levels`` (descending hPa).  The profile is cut into ``step`` hPa layers (20 hPa, finer than the 25 hPa spacing of the model levels)
+    (linear in ln p; a level below the ground takes the 2 m values when given), each layer gets a habit from ``habit_code`` and is weighted by its
+    depth times its ice supersaturation (excess vapour density): growth is fastest, and the crystal shape is set, where the air is most supersaturated.
+    The class with the largest total weight wins.  A column with less than ``min_depth_hpa`` of ice-supersaturated air has no growth layer (0).
+    The habit is that of the crystals as they form aloft: melting or riming nearer the ground is not part of it (see the precipitation-type maps).
+    """
+    p = np.asarray(levels, np.float64)
+    t_c = np.asarray(t_c, np.float32)
+    rh_w = np.asarray(rh_w, np.float32)
+    ps = np.asarray(ps_hpa, np.float32)
+    ny, nx = ps.shape
+    under = p.reshape(-1, 1, 1) > ps[None] + 0.5                              # level below the ground
+    if t_sfc_c is not None:
+        ts = np.asarray(t_sfc_c, np.float32)
+        t_c = np.where(under & np.isfinite(ts)[None], ts[None], t_c)
+        if rh_sfc is not None:
+            rs = np.asarray(rh_sfc, np.float32)
+            rh_w = np.where(under & np.isfinite(rs)[None], rs[None], rh_w)
+    lnp = np.log(p)
+    n = ny * nx
+    weight = np.zeros((len(CRYSTAL_NAMES), n), np.float32)
+    cols = np.arange(n)
+    grow = np.zeros((ny, nx), np.float32)
+    seen = np.zeros((ny, nx), np.float32)
+    for pf in np.arange(1000.0 - step / 2, p_top, -step):
+        i = int(np.clip(np.searchsorted(-p, -pf, side="right") - 1, 0, len(p) - 2))     # p[i] >= pf >= p[i + 1] (clamped at the ends)
+        w = float(np.clip((lnp[i] - np.log(pf)) / (lnp[i] - lnp[i + 1]), 0.0, 1.0))
+        tf = t_c[i] * np.float32(1.0 - w) + t_c[i + 1] * np.float32(w)
+        rf = rh_w[i] * np.float32(1.0 - w) + rh_w[i + 1] * np.float32(w)
+        dp = np.clip(ps - np.float32(pf - step / 2), 0.0, step)                       # the part of this layer above the ground
+        ok = np.isfinite(tf) & np.isfinite(rf)
+        seen += np.where(np.isfinite(tf), dp, 0.0)
+        d = vapor_excess_over_ice(np.where(ok, tf, -15.0), np.where(ok, rf, 0.0))
+        d[~ok] = 0.0
+        code = habit_code(np.where(ok, tf, 0.0), d).ravel()
+        on = code > 0
+        wt = (dp * np.clip(d, 0.0, None)).ravel()
+        weight[(code[on] - 1), cols[on]] += wt[on]                                    # one (class, cell) pair per cell: no duplicate indices
+        grow += np.where(on.reshape(ny, nx), dp, 0.0)
+    weight = weight.reshape(len(CRYSTAL_NAMES), ny, nx)
+    best = (np.argmax(weight, axis=0) + 1).astype(np.float32)
+    out = np.where((grow >= min_depth_hpa) & (weight.max(axis=0) > 0.0), best, 0.0).astype(np.float32)
+    return np.where(seen > 0.0, out, np.nan).astype(np.float32)
+
+
 def wind_chill_f(t_f, wind_mph):
     """NWS wind chill (degF) where T <= 50 F and wind > 3 mph, otherwise the air temperature itself."""
     t = np.asarray(t_f, np.float64)

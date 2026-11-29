@@ -68,6 +68,9 @@ def frame_products(*, t_levels, Tk, RH, t2k, rh2, ps_pa, terrain_m, mslp_pa, win
         if _have(uv):
             w = np.hypot(uv[0], uv[1]) * winter.MPH_PER_MS
             out[key] = np.where(below(p), np.nan, w) if ps is not None else w
+    # ---- snow crystal habit: temperature and ice supersaturation through the whole column
+    if ps is not None and Tk is not None and RH is not None and np.isfinite(RH).any():
+        out["crystal"] = winter.crystal_habit(Tk - 273.15, RH, t_levels, ps, t_sfc_c=None if t2k is None else t2k - 273.15, rh_sfc=rh2)
     # ---- dynamics at 700 / 500 hPa on the display raster
     w7, w5 = winds.get(700), winds.get(500)
     if 700 in idx and _have(w7):

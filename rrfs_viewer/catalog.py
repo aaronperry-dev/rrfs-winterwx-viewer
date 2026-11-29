@@ -38,6 +38,7 @@ class Product:
     sam: bool = False           # offers SAM / SAM-LPM (experimental spatially aligned means): liquid and snowfall amounts only
     pmm: bool = False           # offers PMM / LPMM: set below for the precipitation-amount products (liquid, snow and ice accumulations)
     single: str = ""            # a product that has ONE source that is not the REFS mean or an RRFS member ("HRRR"): it is stored in the single-source slot and shown under this name
+    nearest: bool = False       # class codes that must never be interpolated between cells (a blend of two classes is a third class): the page paints the nearest cell
     names: tuple = ()           # class names for an ordinal product, one per colour block of the legend (the page prints them under the colour bar and in the readout)
     lines: tuple = ()           # significance lines the page draws over the map (physical-unit views only): ((value, "label"), ...)
 
@@ -436,6 +437,19 @@ _ADDED: tuple[Product, ...] = (
     _P("hr_slr_cobb", "HRRR Cobb ratio (with lift)", G_HRRR, ":1", "inst", C.SLR, "u8", 0.0, 0.2, 0, False,
        "Cobb & Waldstreicher cloud-layer snow-to-liquid ratio on HRRR's own temperature, humidity and vertical velocity (925-300 hPa, RH and sqrt(VV) weights, capped at 30:1).",
        (10, 12, 15, 20), "ge", "Snow-to-Liquid Ratio - Cobb layer on HRRR (with lift)", single="HRRR"),
+    # ------------------------------------------------------------------ snow crystal type (member by member, from the per-frame column profile)
+    _P("crystal", "Snow crystal type", G_DGZ, "class", "inst", C.CRYSTAL, "u8", 0.0, 1.0, 0, False,
+       "The dominant snow crystal shape the model column favours, from the ground up to 500 hPa, on a five-step scale ordered from compact to branched. "
+       "The shape depends on the temperature where the crystal grows and on how supersaturated that air is with respect to ice (the Nakaya diagram, as refined by Bailey and Hallett 2009): "
+       "plates 0 to -4 C, needles -4 to -6 C (only near water saturation, otherwise columns), columns -6 to -8 C, plates -8 to -10 C, sector plates -10 to -12 C, "
+       "dendrites -12 to -18 C, plates or sector plates -18 to -22 C, columns and bullets colder than -22 C. Branching (needles, sector plates, dendrites) needs clearly supersaturated air, "
+       "so a cold, dry or barely saturated layer gives plain plates or columns even at the right temperature. "
+       "Each 20 hPa layer votes for its shape with a weight of its depth times its ice supersaturation, and the winner is shown; with less than about 200 m of ice-supersaturated air "
+       "nothing is drawn (no growth layer). 5 Dendrites are the fluffy, high-ratio flakes that stack deep and break easily; 3 Plates and 1 Columns are denser and give lower ratios. "
+       "This is the shape as the crystals form aloft: melting, riming and clumping into aggregates nearer the ground are not included, and where the model has a warm layer or rain at the ground see the precipitation-type maps. "
+       "RH is the model's grid-box value, which understates the peaks inside cloud, so branched shapes are a conservative call. "
+       "Use Median for the most likely shape and Probability for the chance of branched crystals (class 4 or 5 is sector plates or dendrites).",
+       (3, 4, 5), "ge", "Snow Crystal Type (class)", nearest=True, names=("Columns & bullets", "Needles", "Plates", "Sector plates", "Dendrites")),
 )
 PRODUCTS = PRODUCTS + _ADDED
 
