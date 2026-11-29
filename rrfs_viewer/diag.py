@@ -59,11 +59,11 @@ def frame_products(*, t_levels, Tk, RH, t2k, rh2, ps_pa, terrain_m, mslp_pa, win
         out["thk_850_700"] = dz_850_700 / 10.0
     if dz_1000_500 is not None:
         out["thk_1000_500"] = dz_1000_500 / 10.0
-    for p, key in ((925, "t925"), (850, "t850")):
+    for p, key in ((925, "t925"), (850, "t850"), (700, "t700")):
         if p in idx and Tk is not None:
             t = Tk[idx[p]] - 273.15
             out[key] = np.where(below(p), np.nan, t) if ps is not None else t
-    for p, key in ((925, "w925"), (850, "w850")):
+    for p, key in ((925, "w925"), (850, "w850"), (700, "w700")):
         uv = winds.get(p)
         if _have(uv):
             w = np.hypot(uv[0], uv[1]) * winter.MPH_PER_MS
@@ -75,6 +75,7 @@ def frame_products(*, t_levels, Tk, RH, t2k, rh2, ps_pa, terrain_m, mslp_pa, win
         th = winter.theta_k(Tk[idx[700]], 700.0)
         f = winter.frontogenesis_k100km3h(th, ug, vg)
         out["fronto700"] = f
+        out["wadv700"] = winter.temp_advection_k_per_hr(Tk[idx[700]], ug, vg)
         rh7 = RH[idx[700]] if RH is not None else None
         if rh7 is not None and dgz_sat is not None:
             ok = np.isfinite(rh7) & np.isfinite(dgz_sat) & np.isfinite(f)

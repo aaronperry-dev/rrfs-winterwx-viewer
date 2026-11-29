@@ -714,6 +714,18 @@ def frontogenesis_k100km3h(theta, ug, vg, dx_m: float = 3000.0, sigma_cells: flo
     return (f * 1e5 * 10800.0).astype(np.float32)
 
 
+def temp_advection_k_per_hr(t_k, ug, vg, dx_m: float = 3000.0, sigma_cells: float = 4.0):
+    """Horizontal temperature advection ``-(u dT/dx + v dT/dy)`` in K per hour; positive = warm advection (warm air arriving), negative = cold advection.
+
+    ``ug`` / ``vg`` are the wind components along the raster axes (:func:`rotate_to_grid`), the same inputs and the same 12 km smoothing as
+    :func:`frontogenesis_k100km3h`, so the two maps line up.  At 700 hPa the warm-advection maximum on the warm side of a mid-level front is the
+    other half of the picture that frontogenesis gives: ascent where warm air is pushed over the cold, and the engine of a comma-head or warm-front snow band.
+    """
+    t, u, v = (smooth(a, sigma_cells).astype(np.float64) for a in (t_k, ug, vg))
+    ty, tx = np.gradient(t, dx_m)
+    return (-(u * tx + v * ty) * 3600.0).astype(np.float32)
+
+
 def saturation_theta_e_k(t_k, p_hpa):
     """Saturation equivalent potential temperature (K), Bolton (1980) with the mixing ratio of saturation at (T, p)."""
     t = np.asarray(t_k, np.float64)

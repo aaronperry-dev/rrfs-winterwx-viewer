@@ -241,6 +241,9 @@ THK_1000_500 = ramp_style([(510, "#2a4fb0"), (528, "#9fc4ee"), (540, "#ffffff"),
 INVERSION = ramp_style([(0.5, "#fff3c4"), (3, "#ffc04a"), (7, "#e8562a"), (12, "#7a1630")], [0.5, 1, 2, 3, 4, 6, 8, 10, 14])
 FRONTO = ramp_style([(-10, "#2a7fb8"), (-2, "#dce9f2"), (2, "#fdebc8"), (8, "#f5a04a"), (20, "#d23a2a"), (40, "#4a0a5a")],
                     [-10, -5, -2, 2, 5, 10, 15, 20, 30, 40], under="#2a7fb8", ticks=[-10, -5, 2, 5, 10, 20, 30, 40])
+# Temperature advection, K/h: blues = cold advection, white-ish = none, warm colours = warm advection (the same family as the frontogenesis ramp).
+WADV = ramp_style([(-6, "#2a7fb8"), (-1, "#dce9f2"), (1, "#fdebc8"), (3, "#f5a04a"), (6, "#d23a2a"), (10, "#4a0a5a")],
+                  [-6, -4, -2, -1, 1, 2, 3, 4, 6, 8, 10], under="#2a7fb8", ticks=[-6, -2, 1, 3, 6, 10])
 BAND = ramp_style([(2, "#fdebc8"), (5, "#ffc04a"), (10, "#e8562a"), (20, "#a01a4a"), (35, "#4a0a5a")], [2, 4, 6, 8, 10, 15, 20, 30], ticks=[2, 6, 10, 20, 30])
 CSI = ramp_style([(0.01, "#fde3f3"), (0.1, "#f08ac8"), (0.3, "#c02a8c"), (0.7, "#6a1b7a"), (1.5, "#2a0a4a")], [0.01, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5],
               ticks=[0.01, 0.1, 0.3, 0.75, 1.5])

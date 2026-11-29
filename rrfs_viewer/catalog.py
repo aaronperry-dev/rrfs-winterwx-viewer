@@ -286,11 +286,21 @@ _ADDED: tuple[Product, ...] = (
     _P("t850", "850 hPa temperature", G_LOW, "°C", "inst", C.temp_c_style(), "u8", -40.0, 0.3, 1, False,
        "Temperature at 850 hPa (about 5000 ft). The -2 to 0 °C isotherms mark where warm advection turns snow to mixed precipitation, the forecaster's first look in a coastal storm.",
        (0, -2, -5), "le", "850 mb Temperature"),
+    _P("t700", "700 hPa temperature", G_LOW, "°C", "inst", C.temp_c_style(), "u8", -40.0, 0.3, 1, False,
+       "Temperature at 700 hPa (about 10,000 ft), the level forecasters read for the snow-growth temperatures and the mid-level warm front. The two dashed lines are -12 °C and -18 °C, "
+       "the edges of the dendritic growth zone: where 700 hPa sits between them and the air is rising, snow grows efficiently (fluffy, high-ratio snow); the 700 hPa warm advection "
+       "and frontogenesis maps show where it is rising. Where the terrain is higher than 700 hPa the map is left blank. The dashed lines are drawn in the mean, member, "
+       "percentile and REFS views (not probability or spread views).",
+       (-8, -12, -18), "le", "700 mb Temperature"),
     _P("w925", "925 hPa wind speed", G_LOW, "mph", "inst", C.wind_style(), "u8", 0.0, 0.8, 0, False,
        "Wind speed at 925 hPa. A strong onshore low-level jet (50 mph or more from the east or southeast) pumps warm ocean air and moisture inland, the setup for a coastal changeover; "
        "it also shows where gusts at the surface can mix down.", (30, 40, 50, 60), "ge", "925 mb Wind Speed"),
     _P("w850", "850 hPa wind speed", G_LOW, "mph", "inst", C.wind_style(), "u8", 0.0, 0.8, 0, False,
        "Wind speed at 850 hPa (about 5000 ft), the level of the low-level jet in most New England storms.", (30, 40, 50, 60), "ge", "850 mb Wind Speed"),
+    _P("w700", "700 hPa wind speed", G_LOW, "mph", "inst", C.wind_style(), "u8", 0.0, 0.8, 0, False,
+       "Wind speed at 700 hPa (about 10,000 ft), the steering flow for a snow band and the wind that carries the warm and cold advection. A strong jet here (60 mph or more) "
+       "feeding into a frontogenesis zone is what keeps a band supplied with moisture and lift; where the 700 hPa wind slows down along the flow (diffluence or confluence), a band "
+       "tends to stall.", (40, 60, 80, 100), "ge", "700 mb Wind Speed"),
     _P("inversion", "Low-level inversion", G_LOW, "°C", "inst", C.INVERSION, "u8", 0.0, 0.1, 1, False,
        "Largest amount, in °C, by which the air between the ground and 850 hPa is warmer than the 2 m air. 0 = no inversion (blank). A deep, strong inversion with the surface "
        "below freezing is cold air trapped under warm air: cold-air damming and coastal fronts, where freezing rain and sleet persist after the warm air has taken over aloft.",
@@ -301,6 +311,11 @@ _ADDED: tuple[Product, ...] = (
        "(10 or more) marks a front-like zone of forced ascent on its warm side, the engine of narrow heavy snow bands; values of 15-30 are strong. Computed from the "
        "model's 3 km fields smoothed over about 12 km (3 km derivatives are noise), so features under about 30 km wide are lost.",
        (5, 10, 20), "ge", "700 mb Frontogenesis (K/100 km/3 h)"),
+    _P("wadv700", "700 hPa warm advection", G_FORCE, "K/h", "inst", C.WADV, "u8", -10.0, 0.08, 1, False,
+       "Horizontal temperature advection at 700 hPa, -(u dT/dx + v dT/dy), in K per hour: warm colours = warm air arriving (warm advection, which lifts the air over the colder air "
+       "beneath it), blue = cold advection. Strong warm advection (2 K/h or more) along the mid-level warm front is the lift behind a warm-front or comma-head snow band; read it "
+       "with the frontogenesis map, since heavy bands sit where the two overlap. Same winds and the same 12 km smoothing as the frontogenesis map.",
+       (1, 2, 4), "ge", "700 mb Warm Advection (K/h)"),
     _P("band_pot", "Banding potential", G_FORCE, "K/100km/3h", "inst", C.BAND, "u8", 0.0, 0.15, 1, False,
        "A composite, not a model field: the 700 hPa frontogenesis where three things are true together (frontogenesis at least 2, 700 hPa relative humidity at least 80 %, "
        "and a moist DGZ at least 1 kft deep), 0 elsewhere. Heavy bands need forcing, saturation and snow-growth temperatures in the same place; this map shows only where all three are.",
@@ -430,7 +445,8 @@ PRODUCTS = tuple(replace(p, pmm=(p.kind == "cum" and p.unit == "in")) for p in P
 PRODUCTS = tuple(replace(p, sam=(p.pmm and p.group in (G_PRECIP, G_SNOW))) for p in PRODUCTS)
 PRODUCTS = tuple(replace(p, pmm=False, sam=False) if p.single else p for p in PRODUCTS)
 _LINES = {"thk_1000_850": ((130.0, "130 dam: rain/snow line"),), "thk_850_700": ((154.0, "154 dam: snow line aloft"),),
-          "thk_1000_500": ((540.0, "540 dam: traditional rain/snow line"),)}
+          "thk_1000_500": ((540.0, "540 dam: traditional rain/snow line"),),
+          "t700": ((-12.0, "-12 °C: warm edge of the snow-growth zone"), (-18.0, "-18 °C: cold edge of the snow-growth zone"))}
 PRODUCTS = tuple(replace(p, lines=_LINES[p.key]) if p.key in _LINES else p for p in PRODUCTS)          # single-source (HRRR) products have no members to match
 # Stored series: every product, plus the 1-hour variant of those that have one (the browser derives 3/6/12/24-h windows from totals).
 ONE_HOUR = tuple(replace(p, key=p.key + "_1h", label=p.label + " (1 h)", has1h=False, step1h=0.0, kind="inst",
