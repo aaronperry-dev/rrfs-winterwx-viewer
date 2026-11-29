@@ -111,3 +111,20 @@ def test_manifest_and_page_support_nearest_painting():
     assert '"nearest": p.nearest' in build
     assert re.search(r"cells = vw\.cells \|\| !!style\.nearest", HTML)
     assert "crystal" not in HTML.split("<script>", 1)[0]                                           # nothing hard-coded in the markup: the product comes from the manifest
+
+
+# ----------------------------------------------------------------------------- only where it is snowing
+def test_crystal_is_blank_unless_precipitation_is_snow():
+    n, ny, nx = 2, 1, 5
+    cry = np.full((n, ny, nx), 5.0, np.float32)
+    cry[:, :, 4] = 0.0                                                         # a snowing cell without a growth layer stays 0, not blank
+    psnow = np.array([[[100, 95, 89, 0, 100]], [[0, 100, 50, 100, 100]]], np.float32)     # percent snow where precipitation falls, 0 where none
+    res = diag.series_products({"crystal": cry, "psnow": psnow}, [3, 6])["crystal"]
+    assert np.isnan(res[0, 0, 2]) and np.isnan(res[0, 0, 3])                   # 89 % snow, and no precipitation
+    assert list(res[0, 0, [0, 1, 4]]) == [5.0, 5.0, 0.0]
+    assert np.isnan(res[1, 0, 0]) and np.isnan(res[1, 0, 2]) and res[1, 0, 1] == 5.0
+    bs = np.array([[[100, np.nan, 40, 95, 100]]] * n, np.float32)              # no model type: the profile type decides, NaN where nothing falls
+    res = diag.series_products({"crystal": cry, "bsnow": bs}, [3, 6])["crystal"]
+    assert res[0, 0, 0] == 5.0 and np.isnan(res[0, 0, 1]) and np.isnan(res[0, 0, 2]) and res[0, 0, 3] == 5.0
+    assert np.isnan(diag.series_products({"crystal": cry}, [3, 6])["crystal"]).all()      # no type information at all: nothing is claimed
+    assert "crystal" not in diag.series_products({"snow_mean": np.zeros((n, ny, nx), np.float32)}, [3, 6])
