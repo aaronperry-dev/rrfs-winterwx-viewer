@@ -432,8 +432,9 @@ function load(p, src, one) {                                // one: the stored 1
 let fzKeep = "~";                                            // (added) the temperature product the 0 °C line reads, kept loaded while other products are shown
 function evictOthers() {
   const plume = plumeSeen ? ["qpf", plumeSnow] : [];                         // the plumes keep their two products loaded while the map moves on to others
-  for (const k of [...store.keys()]) if (!k.startsWith(state.product + ".") && !k.startsWith(state.product + "_1h.") && !plume.some(x => k.startsWith(x + ".")) && !k.startsWith(fzKeep + ".")) store.delete(k);
-  for (const k of [...fieldCache.keys()]) if (!k.startsWith(state.product + "|") && !k.startsWith(fzKeep + "|")) fieldCache.delete(k);
+  const bdKeep = BD_KEYS;                                                     // (added) the 700 hPa band lines (always drawn) read these two products, so they stay loaded
+  for (const k of [...store.keys()]) if (!k.startsWith(state.product + ".") && !k.startsWith(state.product + "_1h.") && !plume.some(x => k.startsWith(x + ".")) && !k.startsWith(fzKeep + ".") && !bdKeep.some(x => k.startsWith(x + "."))) store.delete(k);
+  for (const k of [...fieldCache.keys()]) if (!k.startsWith(state.product + "|") && !k.startsWith(fzKeep + "|") && !bdKeep.some(x => k.startsWith(x + "|"))) fieldCache.delete(k);
 }
 
 function frameField(d, fi) {                                // dequantised Float32Array of one frame
@@ -1301,6 +1302,51 @@ function drawFreeze(ctx, v, g, vw, sc = 1) {                 // g = { x, y, w, h
   });
   ctx.restore();
 }
+// ---------------------------------------------------------------- 700 hPa band lines (added): frontogenesis contours and the -12 °C line, always drawn over every RRFS map (no switch)
+const BD_KEYS = ["fronto700", "t700"];
+const BD_FG = [[5, "5", 1.5], [10, "10", 2.4], [20, "20", 3.4]];   // [K/100 km/3 h, label, width px]: thicker = stronger forcing
+const BD_GREEN = "#0b6b3a", BD_DGZ = -12;
+async function bandFor(p, mode, fi, v) {                    // -> { fg, t7 } (smoothed 700 hPa frontogenesis and temperature that match the view) | null
+  if (!v || v.error || !v.values || p.cat || p.single) return null;                              // (HRRR products have no members to read the 700 hPa fields from)
+  const fg = D.products.find(x => x.key === "fronto700"), t7 = D.products.find(x => x.key === "t700"); if (!fg || !t7) return null;
+  try {                                                      // (a map does not repeat its own lines: the frontogenesis map skips the contours, the 700 hPa temperature map its own dashed -12 °C line)
+    const [a, b] = await Promise.all([p.key === "fronto700" ? null : fzT2(fg, p, mode, fi), p.key === "t700" ? null : fzT2(t7, p, mode, fi)]);
+    if (!a && !b) return null;
+    return { fg: a ? fzSmooth(a) : null, t7: b ? fzSmooth(b) : null, present: [false, false] };
+  } catch (e) { return null; }
+}
+function drawBand(ctx, v, g, vw, sc = 1) {                  // g = { x, y, w, h }: where the map sits on this canvas; sc scales the line widths
+  const bd = v && v.bd; if (!bd) return;
+  const { nx, ny } = D.grid, { u0, v0 } = viewOrigin(vw), z = vw.z;
+  const toXY = q => [g.x + ((q[0] + .5) / nx - u0) * z * g.w, g.y + ((1 - (q[1] + .5) / ny) - v0) * z * g.h];
+  const lines = (vals, level) => {
+    let cache = sigCache.get(vals); if (!cache) sigCache.set(vals, cache = new Map());
+    if (!cache.has(level)) cache.set(level, isoPolylines(vals, nx, ny, level).filter(pl => pl.length >= 6));
+    return cache.get(level);
+  };
+  const stroke = (all, col, w, dash) => {
+    const path = new Path2D();
+    for (const pl of all) pl.map(toXY).forEach((q, i) => i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1]));
+    ctx.setLineDash([]); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = (w + 2.4) * sc; ctx.stroke(path);
+    ctx.setLineDash(dash.map(d => d * sc)); ctx.strokeStyle = col; ctx.lineWidth = w * sc; ctx.stroke(path); ctx.setLineDash([]);
+  };
+  const tag = (all, txt, col) => {
+    if (sc < 0.9) return;
+    ctx.font = "800 12px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 3.6; ctx.strokeStyle = "#fff"; ctx.fillStyle = col;
+    for (const pl0 of all) {
+      const pl = pl0.map(toXY); let acc = 0, next = 140;
+      for (let i = 1; i < pl.length; i++) {
+        const [x0, y0] = pl[i - 1], [x1, y1] = pl[i]; acc += Math.hypot(x1 - x0, y1 - y0);
+        if (acc >= next && x1 > g.x + 24 && x1 < g.x + g.w - 24 && y1 > g.y + 12 && y1 < g.y + g.h - 12) { ctx.strokeText(txt, x1, y1); ctx.fillText(txt, x1, y1); next = acc + 400; }
+      }
+    }
+  };
+  bd.present = [false, false];
+  ctx.save(); ctx.beginPath(); ctx.rect(g.x, g.y, g.w, g.h); ctx.clip(); ctx.lineJoin = "round"; ctx.lineCap = "round";
+  if (bd.t7) { const all = lines(bd.t7, BD_DGZ); bd.present[1] = all.length > 0; if (all.length) { stroke(all, BD_GREEN, 2.6, [9, 5]); tag(all, "-12°C", BD_GREEN); } }
+  if (bd.fg) for (const [level, txt, w] of BD_FG) { const all = lines(bd.fg, level); if (all.length) { bd.present[0] = true; stroke(all, "#111", w, []); tag(all, txt, "#111"); } }
+  ctx.restore();
+}
 // ---------------------------------------------------------------- significance lines (added): a labelled isoline at a physically meaningful value (e.g. the thickness rain/snow line)
 const sigCache = new WeakMap();                              // values array -> Map(level -> polylines in grid coordinates)
 function isoPolylines(values, nx, ny, level) {               // marching squares on the display grid; segments are stitched into polylines so the dashes run on unbroken
@@ -1365,7 +1411,8 @@ function drawSigLines(ctx, v, vw = view) {
   ctx.restore();
 }
 function sigKey(ctx, v) {                                    // a small key at the bottom left of the map: red solid 0 °C line and the dashed significance lines
-  const rows = [...(v && v.fz ? v.fz.lines.map(([, text, , col], i) => [col, [], `${text} ${v.fz.what}`]).filter((r, i) => v.fz.present ? v.fz.present[i] : true) : []), ...((v && v.style && v.style.lines) || []).map(l => ["#000", [9, 5], l[1]])];
+  const rows = [...(v && v.fz ? v.fz.lines.map(([, text, , col], i) => [col, [], `${text} ${v.fz.what}`]).filter((r, i) => v.fz.present ? v.fz.present[i] : true) : []), ...((v && v.style && v.style.lines) || []).map(l => ["#000", [9, 5], l[1]]),
+    ...(v && v.bd && v.bd.present && v.bd.present[0] ? [["#111", [], "700 hPa frontogenesis 5 / 10 / 20 K/100 km/3 h (thicker = stronger)"]] : []), ...(v && v.bd && v.bd.present && v.bd.present[1] ? [[BD_GREEN, [9, 5], "700 hPa -12 °C (warm edge of the snow-growth zone)"]] : [])];
   if (!rows.length) return;
   ctx.save(); ctx.font = "700 12px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
   const rowH = 20, w = 54 + Math.max(...rows.map(r => ctx.measureText(r[2]).width)) + 10, h = rows.length * rowH + 8, x = MAP.x + 10, y = MAP.y + MAP.h - 10 - h;
@@ -1385,7 +1432,7 @@ function drawMain(ctx, v, mode, markers, vw = view, ds = 1) {
   drawCounties(ctx, MAP.x, MAP.y, MAP.w, MAP.h, vw, ds > 1);        // optional layers: county lines and highways under the boundary lines; cities, towns, peaks and route labels over them
   drawRoads(ctx, MAP.x, MAP.y, MAP.w, MAP.h, vw, ds > 1);
   drawOverlay(ctx, MAP.x, MAP.y, MAP.w, MAP.h, vw, ds > 1);
-  drawSigLines(ctx, v, vw); drawFreeze(ctx, v, MAP, vw); sigKey(ctx, v);                         // (added) significance lines, e.g. thickness rain/snow line
+  drawSigLines(ctx, v, vw); drawFreeze(ctx, v, MAP, vw); drawBand(ctx, v, MAP, vw); sigKey(ctx, v);                         // (added) significance lines, e.g. thickness rain/snow line
   const stationList = zoomStations(vw);
   drawGisLabels(ctx, MAP.x, MAP.y, MAP.w, MAP.h, vw, stationList);
   // station values (nearest cell), bold with a white halo
@@ -1502,9 +1549,13 @@ async function render() {
   const fzp = freezeFor(p, mode, state.frame, v), fz0 = await Promise.race([fzp, new Promise(r => setTimeout(() => r(undefined), 120))]);      // (added) the 0 °C line: not worth holding the map back for
   if (token !== renderToken) return;
   if (fz0 !== undefined) v.fz = fz0;
+  const bdp = bandFor(p, mode, state.frame, v), bd0 = await Promise.race([bdp, new Promise(r => setTimeout(() => r(undefined), 120))]);      // (added) the 700 hPa band lines: same rule, never hold the map back
+  if (token !== renderToken) return;
+  if (bd0 !== undefined) v.bd = bd0;
   const more = coverageNotes(v, p, mode); if (more.length) { notice.hidden = false; notice.textContent = [...notes, ...more].join(" "); }
   drawMain($("#map").getContext("2d"), v, mode, true);
   if (fz0 === undefined) fzp.then(f => { if (current && current.v === v && token === renderToken) { v.fz = f; drawMain($("#map").getContext("2d"), v, mode, true, view); } });     // the line arrives later: redraw
+  if (bd0 === undefined) bdp.then(b => { if (current && current.v === v && token === renderToken) { v.bd = b; drawMain($("#map").getContext("2d"), v, mode, true, view); } });
   current = { v, mode, hdr: header(mode) };                 // the title block is captured with the map it describes (the state may move on while the next map computes)
   syncExport(); tiles(v); plumes(); evictOthers(); prefetch();
 }
@@ -1535,6 +1586,7 @@ async function renderStamps(token, p) {
       if (v.error) { c.fillStyle = "#59636e"; c.font = "15px system-ui"; c.textAlign = "center"; c.fillText(m === "refs" ? "not in the REFS mean file" : "no data", 287, 190); return; }
       drawBasemap(c, 0, 0, 575, 371, view); paintField(c, 0, 0, 575, 371, v.values, v.style); drawCounties(c, 0, 0, 575, 371, view); drawOverlay(c, 0, 0, 575, 371, view);
       freezeFor(p, m, state.frame, v).then(fz => { if (token !== renderToken || !fz) return; v.fz = fz; drawFreeze(cv.getContext("2d"), v, { x: 0, y: 0, w: 575, h: 371 }, view, 0.55); });     // (added)
+      bandFor(p, m, state.frame, v).then(bd => { if (token !== renderToken || !bd) return; v.bd = bd; drawBand(cv.getContext("2d"), v, { x: 0, y: 0, w: 575, h: 371 }, view, 0.55); });     // (added) 700 hPa band lines
       if (v.style !== p) {                                  // spread / probability use their own scale: label + mini colour bar
         const c2 = cv.getContext("2d"), t = m === "prob" ? `P(${p.thr_dir === "le" ? "≤" : "≥"}${v.thr} ${p.unit})` : `σ (${p.unit})`;
         c2.font = "700 15px system-ui"; const tw = c2.measureText(t).width + 16;
