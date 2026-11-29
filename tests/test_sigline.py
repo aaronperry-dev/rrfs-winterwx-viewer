@@ -17,7 +17,8 @@ def test_thickness_lines_in_catalog():
     assert by["thk_1000_850"].lines == ((130.0, "130 dam: rain/snow line"),)
     assert by["thk_850_700"].lines == ((154.0, "154 dam: snow line aloft"),)
     assert by["thk_1000_500"].lines == ((540.0, "540 dam: traditional rain/snow line"),)
-    assert [p.key for p in PRODUCTS if p.lines] == ["thk_1000_850", "thk_850_700", "thk_1000_500"]       # no other product draws a line
+    assert by["t700"].lines == ((-12.0, "-12 °C: warm edge of the snow-growth zone"), (-18.0, "-18 °C: cold edge of the snow-growth zone"))
+    assert [p.key for p in PRODUCTS if p.lines] == ["thk_1000_850", "thk_850_700", "thk_1000_500", "t700"]       # no other product draws a line
 
 
 def _function_source(name: str) -> str:

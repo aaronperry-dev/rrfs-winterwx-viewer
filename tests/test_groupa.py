@@ -219,13 +219,13 @@ def member(rg):
     return pipeline.process_member(S3Source(FakeS3(NOW)), CYC, "m001", rg, 9)
 
 
-GROUP_A = ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "w925", "w850", "inversion", "fronto700", "band_pot", "csi",
+GROUP_A = ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "t700", "w925", "w850", "w700", "inversion", "fronto700", "wadv700", "band_pot", "csi",
            "bsnow", "brain", "bsleet", "bfrzr", "bagree", "t_start", "t_end", "t_rate05", "t_rate10", "imp_wetwind", "imp_ice_wind", "snow_prod", "snow_prod_h")
 
 
 def test_member_produces_group_a_fields(member):
     out, info = member
-    for k in ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "w925", "w850", "inversion", "fronto700", "bsnow", "brain"):
+    for k in ("tw2", "snowlvl", "snowlvl_agl", "frzlvl", "mslp", "thk_1000_850", "thk_850_700", "thk_1000_500", "t925", "t850", "t700", "w925", "w850", "w700", "inversion", "fronto700", "wadv700", "bsnow", "brain"):
         assert np.isfinite(out[k]).any(), k
     # plausibility of the invented storm
     assert 940 < np.nanmin(out["mslp"]) and np.nanmax(out["mslp"]) < 1060
