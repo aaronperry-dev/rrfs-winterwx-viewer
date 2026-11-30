@@ -128,3 +128,29 @@ def test_crystal_is_blank_unless_precipitation_is_snow():
     assert res[0, 0, 0] == 5.0 and np.isnan(res[0, 0, 1]) and np.isnan(res[0, 0, 2]) and res[0, 0, 3] == 5.0
     assert np.isnan(diag.series_products({"crystal": cry}, [3, 6])["crystal"]).all()      # no type information at all: nothing is claimed
     assert "crystal" not in diag.series_products({"snow_mean": np.zeros((n, ny, nx), np.float32)}, [3, 6])
+
+
+# ----------------------------------------------------------------------------- legend icons
+def test_icons_are_defined_for_every_class_and_drawn_by_the_page():
+    import json, shutil, subprocess, textwrap
+    p = BY_KEY["crystal"]
+    assert len(p.icons) == len(p.names) == 5 and len(set(p.icons)) == 5
+    assert '"icons": list(p.icons)' in (Path(__file__).resolve().parent.parent / "rrfs_viewer" / "build.py").read_text()
+    assert "style.icons[i]" in HTML                                                                 # drawn inside the colour block of each class by drawLegend
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    i = HTML.index("function crystalPath")
+    src = HTML[i:HTML.index("\n}\n", i) + 3]
+    js = textwrap.dedent("""
+        const kinds = %s; const out = {};
+        for (const k of kinds) { let n = 0, bad = 0;
+          const num = v => { if (!Number.isFinite(v)) bad++; };
+          const ctx = { beginPath() { n = 0; }, closePath() {}, moveTo(x, y) { n++; num(x); num(y); }, lineTo(x, y) { n++; num(x); num(y); } };
+          crystalPath(ctx, k, 10); out[k] = [n, bad]; }
+        console.log(JSON.stringify(out));
+    """) % json.dumps(list(p.icons))
+    res = subprocess.run([node, "-e", src + js], capture_output=True, text=True, timeout=30)
+    assert res.returncode == 0, res.stderr
+    got = json.loads(res.stdout)
+    assert all(n >= 6 and bad == 0 for n, bad in got.values()), got                                 # every icon traces real, finite geometry
