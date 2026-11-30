@@ -38,6 +38,7 @@ class Product:
     sam: bool = False           # offers SAM / SAM-LPM (experimental spatially aligned means): liquid and snowfall amounts only
     pmm: bool = False           # offers PMM / LPMM: set below for the precipitation-amount products (liquid, snow and ice accumulations)
     single: str = ""            # a product that has ONE source that is not the REFS mean or an RRFS member ("HRRR"): it is stored in the single-source slot and shown under this name
+    icons: tuple = ()           # a small drawing per class for the legend (keys of the page's crystalPath: column, needle, plate, sector, dendrite)
     nearest: bool = False       # class codes that must never be interpolated between cells (a blend of two classes is a third class): the page paints the nearest cell
     names: tuple = ()           # class names for an ordinal product, one per colour block of the legend (the page prints them under the colour bar and in the readout)
     lines: tuple = ()           # significance lines the page draws over the map (physical-unit views only): ((value, "label"), ...)
@@ -450,7 +451,7 @@ _ADDED: tuple[Product, ...] = (
        "This is the shape as the crystals form aloft: melting, riming and clumping into aggregates nearer the ground are not included, and where the model has a warm layer or rain at the ground see the precipitation-type maps. "
        "RH is the model's grid-box value, which understates the peaks inside cloud, so branched shapes are a conservative call. "
        "Use Median for the most likely shape and Probability for the chance of branched crystals (class 4 or 5 is sector plates or dendrites).",
-       (3, 4, 5), "ge", "Snow Crystal Type (class)", nearest=True, names=("Columns & bullets", "Needles", "Plates", "Sector plates", "Dendrites")),
+       (3, 4, 5), "ge", "Snow Crystal Type (class)", nearest=True, icons=("column", "needle", "plate", "sector", "dendrite"), names=("Columns & bullets", "Needles", "Plates", "Sector plates", "Dendrites")),
 )
 PRODUCTS = PRODUCTS + _ADDED
 
