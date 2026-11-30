@@ -71,6 +71,15 @@
   #tl-cells button:first-child { border-left: 0; }
   #tl-cells button:hover:not(.sel) { background: color-mix(in srgb, var(--track) 70%, var(--blue)); }
   #tl-cells button.sel { background: var(--red); color: #fff; }
+  /* the slider: its thumb centre runs from the middle of the first hour cell to the middle of the last one, so it stays over the cell it selects */
+  #tl-slide { --thumb: 20px; --n: 1; padding-top: 6px; }
+  #tl-range { appearance: none; -webkit-appearance: none; display: block; height: 24px; margin: 0 0 0 calc(50% / var(--n) - var(--thumb) / 2); width: calc(100% * (var(--n) - 1) / var(--n) + var(--thumb));
+              background: transparent; cursor: pointer; touch-action: pan-y; }
+  #tl-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+  #tl-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+  #tl-range::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 20px; margin-top: -7px; border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #tl-range::-moz-range-thumb { width: calc(var(--thumb) - 4px); height: 16px; border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  #tl-range:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
   .tl-ctrl { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
   .tl-ctrl .row { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
   .tl-ctrl button { appearance: none; border: 0; border-radius: 6px; background: var(--navy); color: #fff; font: 700 16px/1 var(--font); min-width: 36px; padding: 7px 10px; cursor: pointer; }
@@ -240,6 +249,7 @@
         <div id="tl-days"></div>
         <div id="tl-mrow"><div id="tl-mark"></div></div>
         <div id="tl-cells" role="group" aria-label="Forecast hour"></div>
+        <div id="tl-slide"><input type="range" id="tl-range" min="0" max="0" step="1" value="0" aria-label="Forecast time slider"></div>
       </div>
     </div>
     <div class="tl-ctrl">
@@ -370,9 +380,10 @@ function modeInfo(m, p = prod()) {                          // [long label, shor
   const b = MODES.find(x => x[0] === m); return [b[1], b[2]];
 }
 const modesFor = p => (!hasMembers(p) ? MODES.filter(x => x[0] === "refs")
+  : p.nominal ? MODES.filter(x => x[0] === "mode" || x[0] === "prob")                 // unordered classes: the most common one, or the chance of a chosen one
   : p.cat ? MODES.filter(x => CAT_MODES[x[0]])
   : MODES.filter(x => (p.pmm || (x[0] !== "pmm" && x[0] !== "lpmm")) && (p.sam || !isSam(x[0])) && !(isDbz(p) && x[0] === "spread"))).map(x => [x[0], ...modeInfo(x[0], p)]);   // PMM / LPMM only for precipitation amounts, SAM / SAM-LPM only for liquid and snowfall amounts; no spread of dBZ
-const layoutOk = (p, l) => l === "map" || (hasMembers(p) && !(l === "pctl" && p.cat));
+const layoutOk = (p, l) => l === "map" || (hasMembers(p) && !(l === "pctl" && (p.cat || p.nominal)));
 const fmtDate = (iso, tz, long) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric",
     ...(long ? { year: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
 const zfmt = iso => { const t = new Date(iso); const p = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(t);
@@ -383,7 +394,7 @@ const MODES = [["refs", "RRFS Mean (REFS)", "RRFS Mean (REFS)"], ["min", "Minimu
   ["p10", "10th percentile", "P10"], ["p25", "25th percentile", "P25"], ["p50", "Median (50th percentile)", "P50"],
   ["mean", "Member mean", "Mean"], ["pmm", "Probability-matched mean (PMM)", "PMM"], ["lpmm", "Localized probability-matched mean (LPMM)", "LPMM"],
   ["sam", "Spatially aligned mean (SAM)", "SAM"], ["samlpm", "Spatially aligned mean with localized probability matching (SAM–LPM)", "SAM–LPM"], ["pos", "Position spread: distance members move to line up", "Position"], ["p75", "75th percentile", "P75"], ["p90", "90th percentile", "P90"],
-  ["p95", "95th percentile", "P95"], ["max", "Maximum", "Max"], ["spread", "Spread (σ)", "Spread (σ)"], ["prob", "Probability", "Probability"]];
+  ["p95", "95th percentile", "P95"], ["max", "Maximum", "Max"], ["spread", "Spread (σ)", "Spread (σ)"], ["prob", "Probability", "Probability"], ["mode", "Most common type (member vote)", "Most common"]];
 const PCT_MODES = { p05: 0.05, p10: 0.10, p25: 0.25, p50: 0.50, p75: 0.75, p90: 0.90, p95: 0.95 };
 const modeLabel = (m, p) => m.startsWith("m0") ? m : modeInfo(m, p)[0];
 
@@ -476,7 +487,8 @@ function thrList(p) {
 
 // ---------------------------------------------------------------- ensemble reductions
 function activeMembers() { return D.members.filter(m => state.on[m]); }
-function thrOf(p) { const l = thrList(p); return state.thr != null && l.includes(state.thr) ? state.thr : l[Math.min(1, l.length - 1)]; }
+function thrOf(p) { const l = thrList(p); return state.thr != null && l.includes(state.thr) ? state.thr : p.thr_default != null && l.includes(p.thr_default) ? p.thr_default : l[Math.min(1, l.length - 1)]; }
+const thrText = (p, t) => p.nominal ? p.names[t - 1] : `${p.thr_dir === "le" ? "≤" : "≥"} ${t} ${p.unit}`;
 function percentile(arrs, q) {                              // linear interpolation between the sorted member values
   const n = arrs[0].length, out = new Float32Array(n), m = arrs.length, buf = new Float32Array(m);
   for (let i = 0; i < n; i++) {
@@ -488,7 +500,19 @@ function percentile(arrs, q) {                              // linear interpolat
   }
   return out;
 }
+function modeClass(arrs) {                                  // the most common class among the members (a tie goes to the lower class); NaN where no member has a value
+  const n = arrs[0].length, out = new Float32Array(n), cnt = new Uint16Array(32);
+  for (let i = 0; i < n; i++) {
+    cnt.fill(0); let c = 0;
+    for (let k = 0; k < arrs.length; k++) { const v = arrs[k][i]; if (v === v) { cnt[Math.min(31, Math.max(0, Math.round(v)))]++; c++; } }
+    if (!c) { out[i] = NaN; continue; }
+    let b = 0; for (let j = 1; j < 32; j++) if (cnt[j] > cnt[b]) b = j;
+    out[i] = b;
+  }
+  return out;
+}
 function reduce(arrs, mode, thr, dir) {
+  if (mode === "mode") return modeClass(arrs);
   if (mode in PCT_MODES) return percentile(arrs, PCT_MODES[mode]);
   const n = arrs[0].length, out = new Float32Array(n), m = arrs.length;
   for (let i = 0; i < n; i++) {
@@ -497,7 +521,7 @@ function reduce(arrs, mode, thr, dir) {
       const v = arrs[k][i];
       if (v !== v) continue;
       c++; s += v; s2 += v * v; if (v < mn) mn = v; if (v > mx) mx = v;
-      if (dir === "le" ? v <= thr : v >= thr) hit++;
+      if (dir === "eq" ? Math.round(v) === thr : dir === "le" ? v <= thr : v >= thr) hit++;
     }
     out[i] = c === 0 ? NaN : mode === "mean" ? s / c : mode === "spread" ? (c < 2 ? NaN : Math.sqrt(Math.max(0, (s2 - s * s / c) / (c - 1)))) :
              mode === "min" ? mn : mode === "max" ? mx : 100 * hit / c;
@@ -966,26 +990,48 @@ function bold(ctx, x, y, b, r, size, right) {
   ctx.font = `700 ${size}px system-ui, sans-serif`; ctx.fillText(b, x0, y);
   ctx.font = `400 ${size}px system-ui, sans-serif`; ctx.fillText(r, x0 + bw, y);
 }
-// ---- (added) the crystal-type legend draws a small picture of each habit; one path per kind, traced around the origin in a circle of radius r (the caller strokes it)
+// ---- (added) the crystal-type legend draws a small picture of each type (after the SnowCrystals.com chart); one path per kind, traced around the origin in a circle of radius r (the caller strokes it)
 function crystalPath(ctx, kind, r) {
   const A = Math.PI / 3, X = (x, y) => [x * r, y * r];
   const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
   const poly = (pts, a = 0) => { pts.forEach(([x, y], i) => { const [u, v] = X(...rot(x, y, a)); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.closePath(); };
   const seg = (x0, y0, x1, y1, a = 0) => { ctx.moveTo(...X(...rot(x0, y0, a))); ctx.lineTo(...X(...rot(x1, y1, a))); };
-  const hex = s => [0, 1, 2, 3, 4, 5].map(k => [s * Math.cos(k * A - Math.PI / 2), s * Math.sin(k * A - Math.PI / 2)]);
+  const line = (pts, a = 0) => pts.forEach(([x, y], i) => { const [u, v] = X(...rot(x, y, a)); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); });
+  const hex = (sz, a0 = 0) => [0, 1, 2, 3, 4, 5].map(k => [sz * Math.cos(k * A - Math.PI / 2 + a0), sz * Math.sin(k * A - Math.PI / 2 + a0)]);
+  const dot = (x, y, d) => { ctx.moveTo((x + d) * r, y * r); ctx.arc(x * r, y * r, d * r, 0, 2 * Math.PI); };
+  const branched = (arms, step) => { for (let k = 0; k < 6; k++) { const a = k * A - Math.PI / 2; seg(0, 0, .98, 0, a);
+    for (const [t, l] of arms) { seg(t, 0, t + l * step, l * .87, a); seg(t, 0, t + l * step, -l * .87, a); } } };
   ctx.beginPath();
-  if (kind === "column") {                                  // a hexagonal prism seen from the side, tilted
+  if (kind === "column") {                                  // a hollow column: a hexagonal prism seen from the side, tilted, with the hollow at the end
     const a = -Math.PI / 6;
     poly([[-.95, 0], [-.62, -.4], [.62, -.4], [.95, 0], [.62, .4], [-.62, .4]], a); seg(-.62, -.4, -.62, .4, a); seg(.62, -.4, .62, .4, a); seg(-.95, 0, .95, 0, a);
-  } else if (kind === "needle") {                           // a long thin rod, pointed at both ends, and a second one across it
+    poly([[.72, 0], [.66, -.2], [.66, .2]], a);
+  } else if (kind === "needle") {                           // simple needles: long thin rods, pointed at both ends, crossed
     poly([[-1, 0], [-.8, -.07], [.8, -.07], [1, 0], [.8, .07], [-.8, .07]], -Math.PI / 5); poly([[-.7, 0], [-.55, -.06], [.55, -.06], [.7, 0], [.55, .06], [-.55, .06]], Math.PI / 4.5);
-  } else if (kind === "plate") {                            // a plain hexagonal plate with a faint inner outline
+  } else if (kind === "rosette") {                          // a bullet rosette: three pencil-shaped bullets from one point
+    for (let k = 0; k < 3; k++) poly([[.08, -.14], [.6, -.14], [.97, 0], [.6, .14], [.08, .14]], k * 2 * A - Math.PI / 2);
+  } else if (kind === "capped") {                           // a capped column: a column with a wide flat plate on each end
+    poly([[-.34, -.55], [.34, -.55], [.34, .55], [-.34, .55]]); poly([[-.9, -.8], [.9, -.8], [.9, -.58], [-.9, -.58]]); poly([[-.9, .58], [.9, .58], [.9, .8], [-.9, .8]]);
+  } else if (kind === "plate") {                            // a hexagonal plate with an inner outline
     poly(hex(.95)); poly(hex(.5));
-  } else if (kind === "sector") {                           // a plate with broad arms: six wide wedges around a small centre
+  } else if (kind === "sectored") {                         // a sectored plate: hexagon with a slit running into each arm
+    poly(hex(.95, Math.PI / 6)); for (let k = 0; k < 6; k++) poly([[.32, 0], [.58, -.07], [.82, 0], [.58, .07]], k * A);
+  } else if (kind === "stellarplate") {                     // a stellar plate: a small hexagon with six broad arms
     poly(hex(.16));
     for (let k = 0; k < 6; k++) poly([[.2, 0], [.6, -.26], [.95, -.12], [.95, .12], [.6, .26]], k * A);
-  } else {                                                  // dendrite: six arms, each with side branches
-    for (let k = 0; k < 6; k++) { const a = k * A - Math.PI / 2; seg(0, 0, .98, 0, a); for (const [t, l] of [[.3, .34], [.55, .28], [.78, .2]]) { seg(t, 0, t + l * .5, l * .87, a); seg(t, 0, t + l * .5, -l * .87, a); } }
+  } else if (kind === "dendrite") {                         // a stellar dendrite: six arms, each with side branches
+    branched([[.3, .34], [.55, .28], [.78, .2]], .5);
+  } else if (kind === "fern") {                             // a fernlike dendrite: the same with many more, longer and forward-pointing branches
+    branched([[.22, .3], [.42, .32], [.62, .26], [.8, .16]], .75);
+  } else if (kind === "irregular") {                        // irregulars: a scatter of broken fragments
+    poly([[-.85, -.45], [-.5, -.8], [-.2, -.45], [-.5, -.15]]); poly([[.1, -.75], [.6, -.55], [.45, -.2], [.05, -.3]]); poly([[-.3, .1], [.15, .0], [.3, .35], [-.1, .55]]);
+    poly([[.55, .1], [.9, .25], [.7, .6]]); poly([[-.85, .25], [-.55, .2], [-.5, .6], [-.8, .7]]);
+  } else if (kind === "rimed") {                            // a rimed crystal: a plate covered with rime droplets
+    poly(hex(.95)); for (const [x, y] of [[-.3, -.45], [.25, -.5], [.55, -.1], [.1, -.05], [-.45, .0], [-.15, .4], [.4, .45], [-.55, .5], [.0, .75], [.0, -.8]]) dot(x, y, .09);
+  } else if (kind === "graupel") {                          // graupel: a lumpy rounded pellet with rime hatching
+    const pts = []; for (let i = 0; i < 28; i++) { const th = i / 28 * 2 * Math.PI, rr = .86 + .1 * Math.sin(5 * th) + .05 * Math.cos(3 * th); pts.push([rr * Math.cos(th), rr * Math.sin(th) * .92]); }
+    poly(pts);
+    for (const y0 of [-.45, -.1, .25]) line([[-.62, y0 + .15], [-.3, y0 + .02], [0, y0 - .02], [.3, y0 + .02], [.62, y0 + .15]]);
   }
 }
 function drawLegend(ctx, x, y, w, h, style, fs) {
@@ -1007,12 +1053,23 @@ function drawLegend(ctx, x, y, w, h, style, fs) {
   for (let i = 0; i < n; i++) { const c = style.colors[i + 1]; if (c) { ctx.fillStyle = c; ctx.fillRect(x + i * bw, y, Math.ceil(bw) + 0.5, h); } }
   ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
   ctx.fillStyle = "#000"; ctx.font = `${fs}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "top";
-  if (style.names && style.names.length === n && h >= 16) {            // (added) an ordinal product: the class name under each colour block instead of numbers
+  if (style.names && style.names.length === n && h >= 16) {            // (added) an ordinal / nominal product: the class name under each colour block instead of numbers
+    const many = n > 6;                                       // twelve classes: no numbers, and a name that does not fit on one line is split over two
     for (let i = 0; i < n; i++) {
       const tx = x + (i + .5) * bw; if (i) { ctx.beginPath(); ctx.moveTo(x + i * bw, y); ctx.lineTo(x + i * bw, y + h); ctx.stroke(); }
-      let f = fs; ctx.font = `${f}px system-ui, sans-serif`; while (f > 8 && ctx.measureText(style.names[i]).width > bw - 4) { f--; ctx.font = `${f}px system-ui, sans-serif`; }
-      ctx.fillText(`${i + 1} ${style.names[i]}`, tx, y + h + 5);
-      if (style.icons && style.icons[i]) {                    // the habit as a small drawing in its colour block: white with a dark edge so it reads on every colour
+      const label = many ? style.names[i] : `${i + 1} ${style.names[i]}`, words = label.split(" ");
+      let f = many ? Math.min(fs, 11) : fs, lines = [label];
+      const fits = (ls, sz) => { ctx.font = `${sz}px system-ui, sans-serif`; return ls.every(t => ctx.measureText(t).width <= bw - 4); };
+      const split = sz => { ctx.font = `${sz}px system-ui, sans-serif`; let best = null;             // the space that balances the two lines
+        for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(" "), b = words.slice(k).join(" "), wd = Math.max(ctx.measureText(a).width, ctx.measureText(b).width); if (!best || wd < best.wd) best = { a, b, wd }; }
+        return best && [best.a, best.b]; };
+      for (; f >= 8; f--) {                                   // keep the font as large as possible: one line, else two lines, and only then a smaller font
+        if (fits([label], f)) { lines = [label]; break; }
+        const two = words.length > 1 && split(f); if (two && fits(two, f)) { lines = two; break; }
+        if (f === 8) lines = two || [label];
+      }
+      ctx.font = `${f}px system-ui, sans-serif`; lines.forEach((t, j) => ctx.fillText(t, tx, y + h + 5 + j * (f + 1)));
+      if (style.icons && style.icons[i]) {                    // the type as a small drawing in its colour block: white with a dark edge so it reads on every colour
         const r = Math.min(h / 2 - 3, bw / 2 - 5);
         if (r >= 5) { ctx.save(); ctx.translate(tx, y + h / 2); ctx.lineJoin = "round"; ctx.lineCap = "round";
           crystalPath(ctx, style.icons[i], r); ctx.lineWidth = Math.max(2.6, r / 3.2); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.stroke();
@@ -1480,7 +1537,7 @@ function drawMain(ctx, v, mode, markers, vw = view, ds = 1) {
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke();
     }
   }
-  drawLegend(ctx, 48, MAP.y + MAP.h + 22, 735, 28, v.style, 12.5);
+  drawLegend(ctx, 48, MAP.y + MAP.h + (v.style.names && v.style.names.length > 6 ? 10 : 22), 735, 28, v.style, 12.5);
   const credit = [(gisOn.i || gisOn.u || gisOn.s || gisOn.c) && "Roads, cities: Natural Earth (generalised)", gisOn.t && "Towns: GeoNames (CC BY 4.0)", gisOn.p && "Peaks: USGS / Wikipedia"].filter(Boolean).join(" · ");
   if (credit) { ctx.font = "11.5px system-ui, sans-serif"; ctx.textAlign = "right"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = "#59636e"; ctx.fillText(credit, W - 25, MAP.y + MAP.h + 22); }
   bold(ctx, W - 25, MAP.y + MAP.h + 42, "aaronperry-dev.github.io", " (Aaron Perry)", 13, true);
@@ -1525,6 +1582,8 @@ async function render() {
   else if (state.forcedRefs && hasMembers(p)) { state.mode = "mean"; state.forcedRefs = false; }                        // ... and leaving it goes back to the member view
   if (!layoutOk(p, state.layout)) state.layout = "map";
   if (p.cat && !["refs", "mean", "max"].includes(state.mode) && !state.mode.startsWith("m0")) state.mode = "mean";      // a type map has no percentiles, spread or probabilities
+  if (p.nominal && !["mode", "prob"].includes(state.mode) && !state.mode.startsWith("m0") && !D.members.includes(state.mode)) state.mode = "mode";   // classes have no mean, percentiles or spread
+  else if (!p.nominal && state.mode === "mode") state.mode = "mean";
   if (isDbz(p) && state.mode === "spread") state.mode = "mean";
   writeUrl(); statusLine(); controls();
   $("#mapwrap").hidden = state.layout !== "map"; $("#stampwrap").hidden = state.layout === "map"; $("#p-summary").hidden = state.layout !== "map" || p.unit === "dBZ"; $("#p-gis").hidden = state.layout !== "map" || !D.gis;
@@ -1590,16 +1649,18 @@ async function render() {
 let current = null;
 
 async function renderStamps(token, p) {
-  const defs = p.cat ? [["refs", "REFS (PMM echo + mean type)"], ["mean", "Consensus"], ["max", "Strongest member"], ...D.members.map(m => [m, m])] : state.layout === "pctl" ? MODES.filter(x => !["refs", "spread", "prob", "pmm", "lpmm", "sam", "samlpm", "pos"].includes(x[0])).map(x => [x[0], x[1].replace("Median (50th percentile)", "Median (P50)").replace(" percentile", "")])
+  const defs = p.nominal ? [["mode", "Most common type"], ["prob", "Probability"], ...D.members.map(m => [m, m])]
+    : p.cat ? [["refs", "REFS (PMM echo + mean type)"], ["mean", "Consensus"], ["max", "Strongest member"], ...D.members.map(m => [m, m])] : state.layout === "pctl" ? MODES.filter(x => !["refs", "spread", "prob", "pmm", "lpmm", "sam", "samlpm", "pos"].includes(x[0])).map(x => [x[0], x[1].replace("Median (50th percentile)", "Median (P50)").replace(" percentile", "")])
     : [["refs", "RRFS Mean (REFS)"], ["mean", "Member mean"], ...(p.pmm ? [["pmm", "PMM"], ["lpmm", "LPMM"]] : []), ...(p.sam ? [["sam", "SAM"], ["samlpm", "SAM–LPM"]] : []), ["spread", "Spread (σ)"], ["prob", "Probability"], ...D.members.map(m => [m, m])];
   const grid = $("#stamps"); grid.replaceChildren(); grid.className = state.layout === "pctl" ? "pctl" : "";
   const first = await viewField("mean", state.frame, { tok: token }); if (token !== renderToken) return;
-  const lg = $("#slegend").getContext("2d"); lg.fillStyle = "#fff"; lg.fillRect(0, 0, 1200, 96);
+  const lgh = p.names && p.names.length > 6 ? 116 : 96, kyy = lgh - 6; $("#slegend").height = lgh;       // twelve classes: names on two lines, so the legend is taller
+  const lg = $("#slegend").getContext("2d"); lg.fillStyle = "#fff"; lg.fillRect(0, 0, 1200, lgh);
   if (!first.error) { bold(lg, 25, 24, "RRFS winter weather", `: ${p.title} (${p.unit}) · valid ${zfmt(D.valid[state.frame])} · ${fcap()}`, 15); drawLegend(lg, 50, 40, 1000, 22, p, 12); }
   const fz0 = await freezeFor(p, "mean", state.frame, first); if (token !== renderToken) return;       // (added) key for the red 0 °C line on the small maps
   if (fz0) {
     let x = 50; lg.font = "700 12px system-ui"; lg.textAlign = "left"; lg.textBaseline = "middle";
-    for (const [, text, , col] of fz0.lines) { const t = `${text} ${fz0.what}`; lg.strokeStyle = col; lg.lineWidth = 2.6; lg.beginPath(); lg.moveTo(x, 90); lg.lineTo(x + 32, 90); lg.stroke(); lg.fillStyle = "#111"; lg.fillText(t, x + 40, 90); x += 40 + lg.measureText(t).width + 24; }
+    for (const [, text, , col] of fz0.lines) { const t = `${text} ${fz0.what}`; lg.strokeStyle = col; lg.lineWidth = 2.6; lg.beginPath(); lg.moveTo(x, kyy); lg.lineTo(x + 32, kyy); lg.stroke(); lg.fillStyle = "#111"; lg.fillText(t, x + 40, kyy); x += 40 + lg.measureText(t).width + 24; }
   }
   for (const [m, label] of defs) {
     const st = document.createElement("div"); st.className = "stamp"; st.tabIndex = 0;
@@ -1616,7 +1677,7 @@ async function renderStamps(token, p) {
       freezeFor(p, m, state.frame, v).then(fz => { if (token !== renderToken || !fz) return; v.fz = fz; drawFreeze(cv.getContext("2d"), v, { x: 0, y: 0, w: 575, h: 371 }, view, 0.55); });     // (added)
       bandFor(p, m, state.frame, v).then(bd => { if (token !== renderToken || !bd) return; v.bd = bd; drawBand(cv.getContext("2d"), v, { x: 0, y: 0, w: 575, h: 371 }, view, 0.55); });     // (added) 700 hPa band lines
       if (v.style !== p) {                                  // spread / probability use their own scale: label + mini colour bar
-        const c2 = cv.getContext("2d"), t = m === "prob" ? `P(${p.thr_dir === "le" ? "≤" : "≥"}${v.thr} ${p.unit})` : `σ (${p.unit})`;
+        const c2 = cv.getContext("2d"), t = m === "prob" ? (p.nominal ? `P(${p.names[v.thr - 1]})` : `P(${p.thr_dir === "le" ? "≤" : "≥"}${v.thr} ${p.unit})`) : `σ (${p.unit})`;
         c2.font = "700 15px system-ui"; const tw = c2.measureText(t).width + 16;
         c2.fillStyle = "rgba(255,255,255,.88)"; c2.fillRect(4, 4, tw, 24); c2.fillStyle = "#000"; c2.textAlign = "left"; c2.textBaseline = "middle"; c2.fillText(t, 12, 17);
         c2.fillStyle = "rgba(255,255,255,.88)"; c2.fillRect(4, 335, 567, 32);
@@ -2004,10 +2065,10 @@ function controls() {
   $("#g-thr").hidden = state.mode !== "prob";
   $("#g-lpmm").hidden = state.mode !== "lpmm" && state.mode !== "samlpm";
   seg($("#seg-lpmm"), [120, 180, 240].map(k => ({ value: k, label: `${k} km` })), state.lpmm, k => set({ lpmm: k }));
-  seg($("#seg-thr"), thrList(p).map(t => ({ value: t, label: `${p.thr_dir === "le" ? "≤" : "≥"} ${t} ${p.unit}` })), thrOf(p), t => set({ thr: t }));
+  seg($("#seg-thr"), thrList(p).map(t => ({ value: t, label: thrText(p, t) })), thrOf(p), t => set({ thr: t }));
   seg($("#seg-members"), D.members.map(m => ({ value: m, label: m, on: state.on[m], disabled: !p.available[m] })), null, m => set({ on: { ...state.on, [m]: !state.on[m] } }), true);
   seg($("#seg-single"), D.members.map(m => ({ value: m, label: m, disabled: !p.available[m] })), state.mode, m => set({ mode: m }));
-  seg($("#seg-layout"), [{ value: "map", label: "Map" }, { value: "stamps", label: "All members", disabled: !layoutOk(p, "stamps") }, { value: "pctl", label: "Percentiles", disabled: !layoutOk(p, "pctl") || !!p.cat }], state.layout, l => set({ layout: l }));
+  seg($("#seg-layout"), [{ value: "map", label: "Map" }, { value: "stamps", label: "All members", disabled: !layoutOk(p, "stamps") }, { value: "pctl", label: "Percentiles", disabled: !layoutOk(p, "pctl") || !!p.cat || !!p.nominal }], state.layout, l => set({ layout: l }));
   updateTimeline();
 }
 const hhmm = iso => { const t = new Date(iso); return String(t.getUTCHours()).padStart(2, "0") + String(t.getUTCMinutes()).padStart(2, "0"); };
@@ -2016,6 +2077,8 @@ const dayLabel = (iso, short) => { const t = new Intl.DateTimeFormat("en-US", { 
 function buildTimeline() {
   const n = D.frames.length, cols = `repeat(${n}, minmax(0, 1fr))`, days = $("#tl-days"), cells = $("#tl-cells");
   $("#tl-inner").style.minWidth = n * 40 + "px";
+  const rg = $("#tl-range"); rg.max = String(Math.max(0, n - 1)); $("#tl-slide").style.setProperty("--n", String(n)); rg.disabled = n < 2;
+  if (!rg.dataset.wired) { rg.dataset.wired = "1"; rg.addEventListener("input", () => set({ frame: +rg.value })); }
   days.style.gridTemplateColumns = cols; cells.style.gridTemplateColumns = cols; days.replaceChildren(); cells.replaceChildren();
   for (let i = 0; i < n;) {                                   // one label per UTC calendar day
     const key = D.valid[i].slice(0, 10); let j = i;
@@ -2032,6 +2095,8 @@ function buildTimeline() {
 function updateTimeline() {
   const n = D.frames.length, f = state.frame, cells = $("#tl-cells").children;
   for (let i = 0; i < cells.length; i++) { cells[i].classList.toggle("sel", i === f); if (i === f) cells[i].setAttribute("aria-current", "true"); else cells[i].removeAttribute("aria-current"); }
+  const rg = $("#tl-range"); if (+rg.value !== f) rg.value = String(f);
+  rg.setAttribute("aria-valuetext", `F${String(D.frames[f]).padStart(3, "0")}, ${fmtDate(D.valid[f], TZ)}`);
   const m = $("#tl-mark"); m.textContent = hhmm(D.valid[f]) + " UTC";
   m.style.left = `clamp(40px, ${((f + 0.5) / n * 100).toFixed(3)}%, calc(100% - 40px))`;
   const sel = cells[f]; if (sel && sel.scrollIntoView) { const sc = $(".tl-scroll"), r = sel.getBoundingClientRect(), q = sc.getBoundingClientRect();
@@ -2039,7 +2104,7 @@ function updateTimeline() {
 }
 function header(mode) {                                     // the text block of the page header and of the exported PNG
   const p = prod(), f = state.frame, w = p.kind === "cum" && state.win ? `${state.win}-hr ` : "", n = activeMembers().length;
-  const sub = mode === "prob" ? `Probability ${p.thr_dir === "le" ? "≤" : "≥"} ${thrOf(p)} ${p.unit}` : `${modeLabel(mode)}${mode === "lpmm" || mode === "samlpm" ? ` · ${state.lpmm} km domain` : ""} (${mode === "pos" ? "km" : p.unit})`;
+  const sub = mode === "prob" ? (p.nominal ? `Probability of ${thrText(p, thrOf(p)).toLowerCase()}` : `Probability ${p.thr_dir === "le" ? "≤" : "≥"} ${thrOf(p)} ${p.unit}`) : p.nominal ? modeLabel(mode) : `${modeLabel(mode)}${mode === "lpmm" || mode === "samlpm" ? ` · ${state.lpmm} km domain` : ""} (${mode === "pos" ? "km" : p.unit})`;
   const fromMembers = mode !== "refs" && !mode.startsWith("m0");
   const exportSub = ["RRFS ensemble", sub, p.kind === "cum" && !state.win && "run total",
     fromMembers && (n === D.members.length ? `${n} members` : `${n} of ${D.members.length} members: ${activeMembers().join(", ")}`), D.demo && "SYNTHETIC DEMO DATA"].filter(Boolean).join(" · ");
