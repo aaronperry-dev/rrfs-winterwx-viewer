@@ -38,6 +38,8 @@ class Product:
     sam: bool = False           # offers SAM / SAM-LPM (experimental spatially aligned means): liquid and snowfall amounts only
     pmm: bool = False           # offers PMM / LPMM: set below for the precipitation-amount products (liquid, snow and ice accumulations)
     single: str = ""            # a product that has ONE source that is not the REFS mean or an RRFS member ("HRRR"): it is stored in the single-source slot and shown under this name
+    nominal: bool = False       # unordered classes (no mean, percentiles or spread): the ensemble view is the most common class, the probability one is for a chosen class
+    thr_default: float | None = None    # the threshold / class the probability view opens with (None: the second one)
     icons: tuple = ()           # a small drawing per class for the legend (keys of the page's crystalPath: column, needle, plate, sector, dendrite)
     nearest: bool = False       # class codes that must never be interpolated between cells (a blend of two classes is a third class): the page paints the nearest cell
     names: tuple = ()           # class names for an ordinal product, one per colour block of the legend (the page prints them under the colour bar and in the readout)
@@ -439,19 +441,25 @@ _ADDED: tuple[Product, ...] = (
        "Cobb & Waldstreicher cloud-layer snow-to-liquid ratio on HRRR's own temperature, humidity and vertical velocity (925-300 hPa, RH and sqrt(VV) weights, capped at 30:1).",
        (10, 12, 15, 20), "ge", "Snow-to-Liquid Ratio - Cobb layer on HRRR (with lift)", single="HRRR"),
     # ------------------------------------------------------------------ snow crystal type (member by member, from the per-frame column profile)
-    _P("crystal", "Snow crystal type", G_DGZ, "class", "inst", C.CRYSTAL, "u8", 0.0, 1.0, 0, False,
-       "The dominant snow crystal shape the model column favours, from the ground up to 500 hPa, on a five-step scale ordered from compact to branched. "
-       "The shape depends on the temperature where the crystal grows and on how supersaturated that air is with respect to ice (the Nakaya diagram, as refined by Bailey and Hallett 2009): "
-       "plates 0 to -4 C, needles -4 to -6 C (only near water saturation, otherwise columns), columns -6 to -8 C, plates -8 to -10 C, sector plates -10 to -12 C, "
-       "dendrites -12 to -18 C, plates or sector plates -18 to -22 C, columns and bullets colder than -22 C. Branching (needles, sector plates, dendrites) needs clearly supersaturated air, "
-       "so a cold, dry or barely saturated layer gives plain plates or columns even at the right temperature. "
-       "Each 20 hPa layer votes for its shape with a weight of its depth times its ice supersaturation, and the winner is shown; with less than about 200 m of ice-supersaturated air "
-       "nothing is drawn (no growth layer). 5 Dendrites are the fluffy, high-ratio flakes that stack deep and break easily; 3 Plates and 1 Columns are denser and give lower ratios. "
+    _P("crystal", "Dominant snow crystal type", G_DGZ, "class", "inst", C.CRYSTAL, "u8", 0.0, 1.0, 0, False,
+       "The dominant snow crystal type the model column favours, in twelve classes picked from the 35 shapes of the Magono-Lee / Kikuchi classification: needles, columns, "
+       "bullet rosettes, capped columns, hexagonal plates, sectored plates, stellar plates, stellar dendrites, fernlike stellar dendrites, irregulars, rimed crystals and graupel. "
+       "The column from the ground to 500 hPa is cut into 20 hPa layers. Each layer's growth habit comes from its temperature and how supersaturated it is with respect to ice "
+       "(the Nakaya diagram, as refined by Bailey and Hallett 2009): plates 0 to -4 C, needles -4 to -6 C (columns unless the air is near water saturation), columns -6 to -8 C, "
+       "plates or sectored plates -8 to -10 C, sectored or stellar plates -10 to -12 C, stellar dendrites -12 to -18 C (fernlike where the air is close to water saturation), "
+       "plates or sectored plates -18 to -22 C, and bullet rosettes colder than -22 C (irregulars where the air is hardly supersaturated). Branching needs clearly supersaturated air. "
+       "Each layer votes with its depth times its ice supersaturation. Capped columns are called where column and plate growth each carry at least 30 % of the vote. "
+       "Rimed crystals are called where at least about 600 m of the column is saturated with respect to water between 0 and -10 C (the members publish no cloud water, "
+       "so saturated air that warm stands for supercooled droplets), and graupel where at least about 400 m of that air is also as steep as the moist adiabat (convective: lake-effect bands, snow squalls). "
+       "Where less than about 200 m of the column is supersaturated with respect to ice nothing is drawn (no growth layer). "
        "The map is drawn only where precipitation is falling at the valid time and at least 90 % of it is snow (the model's own type, or the profile type where that is missing); everywhere else it is blank. "
-       "This is the shape as the crystals form aloft: melting, riming and clumping into aggregates nearer the ground are not included, and where the model has a warm layer or rain at the ground see the precipitation-type maps. "
-       "RH is the model's grid-box value, which understates the peaks inside cloud, so branched shapes are a conservative call. "
-       "Use Median for the most likely shape and Probability for the chance of branched crystals (class 4 or 5 is sector plates or dendrites).",
-       (3, 4, 5), "ge", "Snow Crystal Type (class)", nearest=True, icons=("column", "needle", "plate", "sector", "dendrite"), names=("Columns & bullets", "Needles", "Plates", "Sector plates", "Dendrites")),
+       "This is the type as the crystals form aloft and rime on the way down: aggregation into big flakes and melting near the ground are not included, and where the model has a warm layer or rain at the ground see the precipitation-type maps. "
+       "RH is the model's grid-box value, which understates the peaks inside cloud, so the branched types are a conservative call and the rime and graupel calls are rules of thumb. "
+       "The ensemble view is the most common type among the members; the probability view is the chance of the type you pick.",
+       tuple(range(1, 13)), "eq", "Dominant Snow Crystal Type", nearest=True, nominal=True, thr_default=8,
+       icons=("needle", "column", "rosette", "capped", "plate", "sectored", "stellarplate", "dendrite", "fern", "irregular", "rimed", "graupel"),
+       names=("Needles", "Columns", "Bullet Rosettes", "Capped Columns", "Hexagonal Plates", "Sectored Plates", "Stellar Plates", "Stellar Dendrites",
+              "Fernlike Dendrites", "Irregulars", "Rimed Crystals", "Graupel")),
 )
 PRODUCTS = PRODUCTS + _ADDED
 
