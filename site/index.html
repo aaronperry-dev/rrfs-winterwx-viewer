@@ -2,355 +2,611 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10151c" media="(prefers-color-scheme: dark)">
 <title>RRFS Winter Weather Ensemble Viewer · New England</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%231f6feb%27/%3E%3Cpath d=%27M16 6v20M7.3 11l17.4 10M7.3 21l17.4-10%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<script>try { const t = localStorage.getItem("rrfs-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* storage blocked: follow the system */ }</script>
 <meta name="description" content="RRFS ensemble winter-weather dashboard for New England: QPF, radar reflectivity (composite, 1 km, by precipitation type), snowfall by four ratio methods, ice and precipitation type, dendritic growth zone, blizzard criteria, wind chill - REFS mean, member mean, spread and probabilities.">
 <style>
+  /* ============================================================ design tokens */
   :root {
     color-scheme: light dark;
-    --font: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-    --bg: #ffffff; --surface: #ffffff; --ink: #1c2128; --muted: #59636e; --line: #c4ccd6; --soft: #eef2f7; --track: #cfd5dd;
-    --blue: #2c6bb3; --blue-h: #245a97; --navy: #1d3f7a; --red: #8f1d1d; --title: #1a4f9c; --head: #7a2a12;
-    --on: #a8dca2; --sub: #dce7f7; --subink: #17376b; --warn-bg: #fff4d6; --warn-ink: #6a4b00;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg: #f4f6fa; --panel: #ffffff; --ink: #0f1a2b; --ink2: #364559; --muted: #667487; --line: #e2e8f0; --line2: #cdd6e2;
+    --hover: #eef2f8; --track: #d3dbe6; --soft: #f0f3f8;
+    --accent: #1f6feb; --accent-ink: #0a4cb3; --accent-bg: #e7f0ff; --accent-line: #b6d1fa;
+    --warn-bg: #fff6dc; --warn-ink: #6a4b00; --warn-line: #efd88c;
+    --shadow: 0 1px 2px rgba(15, 26, 43, .06), 0 6px 20px rgba(15, 26, 43, .07);
+    --shadow-lg: 0 10px 40px rgba(15, 26, 43, .22);
+    --top: 52px; --navw: 264px; --inspw: 328px; --r: 12px;
+    --ease: cubic-bezier(.2, .7, .2, 1);
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #10151c; --panel: #171d26; --ink: #e8edf3; --ink2: #bcc6d2; --muted: #8e9aaa; --line: #263041; --line2: #344156;
+    --hover: #1e2632; --track: #364254; --soft: #1b222d;
+    --accent: #5aa2ff; --accent-ink: #a9ccff; --accent-bg: #172a46; --accent-line: #2c4a78;
+    --warn-bg: #3a2f10; --warn-ink: #f2cc60; --warn-line: #5b4a1a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .3);
+    --shadow-lg: 0 10px 40px rgba(0, 0, 0, .6);
+  }
+  :root[data-theme="light"] { color-scheme: light; }
   @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #10151c; --surface: #171d26; --ink: #e6edf3; --muted: #9aa3ad; --line: #34414f; --soft: #1e2631; --track: #3a4452;
-      --blue: #2f5f9e; --blue-h: #3a70b6; --navy: #27487f; --red: #b02a2a; --title: #7db0f5; --head: #e8a07f;
-      --on: #2d6a3a; --sub: #243246; --subink: #cfe1fb; --warn-bg: #3a2f10; --warn-ink: #f2cc60;
+    :root:not([data-theme]) {
+      --bg: #10151c; --panel: #171d26; --ink: #e8edf3; --ink2: #bcc6d2; --muted: #8e9aaa; --line: #263041; --line2: #344156;
+      --hover: #1e2632; --track: #364254; --soft: #1b222d;
+      --accent: #5aa2ff; --accent-ink: #a9ccff; --accent-bg: #172a46; --accent-line: #2c4a78;
+      --warn-bg: #3a2f10; --warn-ink: #f2cc60; --warn-line: #5b4a1a;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 20px rgba(0, 0, 0, .3);
+      --shadow-lg: 0 10px 40px rgba(0, 0, 0, .6);
     }
   }
+
+  /* ============================================================ base */
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.4 var(--font); }
-  .wrap { max-width: 1760px; margin: 0 auto; padding: 0 0 28px; }
-  button, select { font-family: inherit; }
-  button:focus-visible, .stamp:focus-visible, canvas:focus-visible, select:focus-visible { outline: 2px solid #f0a020; outline-offset: 1px; }
+  html { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  button, select, input { font: inherit; color: inherit; }
+  button { appearance: none; background: none; border: 0; padding: 0; cursor: pointer; }
   [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 8px; text-decoration: none; }
+  .skip:focus { top: 8px; }
+  .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .i.fill { fill: currentColor; stroke: none; }
+  kbd { display: inline-block; min-width: 1.7em; text-align: center; padding: 1px 6px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 6px; background: var(--soft); font: 600 11.5px/1.5 var(--mono); color: var(--ink2); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
-  /* ---- top bar */
-  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 10px 14px 6px; }
-  .selects { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
-  .selects label { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; }
-  .selects select { font-size: 15px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); min-width: 92px; }
-  .titlebox { text-align: right; }
-  h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 800; color: var(--title); letter-spacing: -0.01em; }
-  .status { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 12px; font-weight: 700; margin-left: 6px; }
+  /* ============================================================ top bar */
+  .topbar { position: sticky; top: 0; z-index: 30; height: var(--top); display: flex; align-items: center; gap: 10px; padding: 0 12px;
+            background: var(--panel); border-bottom: 1px solid var(--line); }
+  .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--ink2); transition: background .12s, color .12s; }
+  .icon-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+  .icon-btn[aria-pressed="true"], .icon-btn[aria-expanded="true"] { background: var(--accent-bg); color: var(--accent-ink); }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+  .logo .i { width: 17px; height: 17px; stroke-width: 2.4; }
+  .brand h1 { margin: 0; font-size: 15px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  .brand small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 500; }
+  .runpill { display: inline-flex; align-items: center; gap: 8px; margin-left: 6px; padding: 5px 12px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line);
+             font-size: 12.5px; font-weight: 600; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .runpill i { width: 3px; height: 3px; border-radius: 50%; background: var(--muted); }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #2fb36a; box-shadow: 0 0 0 3px color-mix(in srgb, #2fb36a 22%, transparent); flex: none; }
+  .status.err::before { background: #d64545; box-shadow: 0 0 0 3px color-mix(in srgb, #d64545 22%, transparent); }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 11.5px; font-weight: 700; }
 
-  /* ---- topic tabs + product sub-bar */
-  .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 14px 4px; }
-  .tabs button { appearance: none; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font: 600 17px/1.1 var(--font);
-                 padding: 12px 22px; cursor: pointer; }
-  .tabs button:hover:not([aria-pressed="true"]) { background: var(--blue-h); }
-  .tabs button[aria-pressed="true"] { background: var(--red); }
-  .subtabs { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 14px 8px; }
-  .subtabs button { appearance: none; border: 1px solid color-mix(in srgb, var(--subink) 30%, transparent); border-radius: 7px; background: var(--sub); color: var(--subink);
-                    font: 600 14px/1.1 var(--font); padding: 7px 12px; cursor: pointer; }
-  .subtabs button:hover:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--sub) 70%, var(--blue)); }
-  .subtabs button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
-  .subtabs.grp { padding: 0 14px 2px; gap: 4px; }                                  /* (added) the groups inside a family: lighter, text-style tabs between the family row and the products */
-  .subtabs.grp[hidden] { display: none; }
-  .subtabs.grp button { background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 4px 8px; font-weight: 700; color: var(--subink); }
-  .subtabs.grp button:hover:not([aria-pressed="true"]) { background: transparent; border-bottom-color: color-mix(in srgb, var(--red) 40%, transparent); }
-  .subtabs.grp button[aria-pressed="true"] { background: transparent; border-bottom-color: var(--red); color: var(--title); }
+  /* ============================================================ page grid */
+  .body { display: grid; grid-template-columns: var(--navw) minmax(0, 1fr) var(--inspw); align-items: start; }
+  body.nav-closed { --navw: 0px; } body.nav-closed .nav { display: none; }
+  body.insp-closed { --inspw: 0px; } body.insp-closed .insp { display: none; }
+  .nav { grid-column: 1; } .center { grid-column: 2; } .insp { grid-column: 3; }          /* explicit columns: a hidden side panel must not let the map slide into its slot */
+  .nav, .insp { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow: auto; background: var(--panel); scrollbar-width: thin; overscroll-behavior: contain; }
+  .nav { border-right: 1px solid var(--line); }
+  .insp { border-left: 1px solid var(--line); }
+  .center { min-width: 0; padding: 16px 20px 28px; }
+  .mapcol { padding-bottom: 14px; }
 
-  /* ---- timeline */
-  .timeline { display: flex; align-items: flex-end; gap: 14px; padding: 2px 14px 10px; }
-  .tl-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+  /* ============================================================ product navigator */
+  .navsearch { position: sticky; top: 0; z-index: 2; padding: 12px 12px 8px; background: var(--panel); }
+  .navsearch { display: flex; align-items: center; gap: 6px; }
+  .navsearch label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 36px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); transition: border-color .12s, background .12s; }
+  .navsearch label:focus-within { border-color: var(--accent); background: var(--panel); color: var(--ink); }
+  .navsearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 13.5px; }
+  .navsearch input::placeholder { color: var(--muted); }
+  .navsearch input::-webkit-search-cancel-button { display: none; }
+  .navtree { padding: 2px 8px 24px; }
+  .fam { border-radius: 10px; }
+  .fam > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; cursor: pointer; user-select: none; font-weight: 650; font-size: 13.5px; color: var(--ink); transition: background .12s; }
+  .fam > summary::-webkit-details-marker { display: none; }
+  .fam > summary:hover { background: var(--hover); }
+  .fam > summary .i { width: 15px; height: 15px; color: var(--muted); transition: transform .18s var(--ease); }
+  .fam[open] > summary .i { transform: rotate(90deg); }
+  .fam > summary .cnt { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .fam.has-active > summary { color: var(--accent-ink); }
+  .fam.has-active > summary .cnt { color: var(--accent-ink); }
+  .fam .gh { margin: 8px 10px 2px 29px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .fam .gh:first-child { margin-top: 2px; }
+  .fam .items { display: flex; flex-direction: column; gap: 1px; padding: 0 0 6px 18px; margin-left: 9px; border-left: 1px solid var(--line); }
+  .pitem { position: relative; text-align: left; padding: 6px 10px; border-radius: 8px; font-size: 13px; line-height: 1.3; color: var(--ink2); transition: background .1s, color .1s; }
+  .pitem:hover { background: var(--hover); color: var(--ink); }
+  .pitem[aria-current="true"] { background: var(--accent-bg); color: var(--accent-ink); font-weight: 650; }
+  .pitem[aria-current="true"]::before { content: ""; position: absolute; left: -19px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--accent); }
+  .pitem.na { opacity: .5; }
+  .pitem.hit { box-shadow: inset 0 0 0 1px var(--accent-line); background: var(--hover); }
+  .navclose { display: none; }
+    .navempty { padding: 24px 14px; text-align: center; color: var(--muted); font-size: 13px; }
+  .fam .items, .fam .gh { animation: fadein .18s var(--ease); }
+  @keyframes fadein { from { opacity: 0; transform: translateY(-3px); } }
+
+  /* ============================================================ map header */
+  .maphead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin: 0 0 12px; }
+  .mh-l { min-width: 0; flex: 1 1 320px; }
+  .crumb { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; margin-bottom: 2px; }
+  #mh-title { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 750; letter-spacing: -.015em; }
+  #mh-sub { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
+  .mh-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+  #mh-run { font-size: 12px; line-height: 1.5; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  #mh-run b { color: var(--ink); font-weight: 650; }
+  .tools { display: flex; align-items: center; gap: 6px; }
+  .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+  .segmented button { padding: 5px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); transition: background .12s, color .12s, box-shadow .12s; white-space: nowrap; }
+  .segmented button:hover:not(:disabled):not([aria-pressed="true"]) { color: var(--ink); }
+  .segmented button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(15, 26, 43, .14), 0 0 0 1px var(--line); }
+  .segmented button:disabled { opacity: .4; cursor: not-allowed; }
+  .segmented.fill { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .segmented.fill button { padding: 6px 4px; text-align: center; }
+
+  /* ============================================================ map */
+  .mapcard { position: relative; width: min(100%, calc((100dvh - var(--chrome, 284px)) * 1200 / 836)); min-width: min(100%, 420px); aspect-ratio: 1200 / 836; margin: 0 auto;
+             background: #fff; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+  .mapcard canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .mapcard canvas.drag { cursor: grabbing; }
+  .mapcard .msg { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); max-width: min(86%, 460px); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 999px;
+                  background: rgba(16, 21, 28, .88); color: #fff; font-size: 13px; text-align: center; box-shadow: var(--shadow); pointer-events: none; z-index: 3; }
+  .mapcard .msg::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .7s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .zoomctl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: stretch; z-index: 2; border-radius: 12px; overflow: hidden;
+             background: rgba(255, 255, 255, .92); border: 1px solid rgba(15, 26, 43, .14); box-shadow: 0 2px 10px rgba(15, 26, 43, .18); color: #1c2430; }
+  .zoomctl button { height: 34px; width: 38px; display: grid; place-items: center; font: 600 11px/1 var(--font); color: #1c2430; transition: background .1s; }
+  .zoomctl button + button, .zoomctl .zr { border-top: 1px solid rgba(15, 26, 43, .1); }
+  .zoomctl button:hover:not(:disabled) { background: rgba(31, 111, 235, .1); }
+  .zoomctl button:disabled { opacity: .35; cursor: default; }
+  .zoomctl button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .zoomctl .zr { text-align: center; font: 700 10.5px/1 var(--font); color: #5a6678; padding: 6px 0; font-variant-numeric: tabular-nums; }
+  .notice { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 12px 0 0; padding: 9px 14px 9px 38px; border-radius: 10px; position: relative; cursor: pointer;
+            background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); font-size: 12.5px; line-height: 1.5; }
+  .notice::before { content: "i"; position: absolute; left: 12px; top: 9px; width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid currentColor; font: italic 700 11px/14px Georgia, serif; text-align: center; }
+  .notice.open { -webkit-line-clamp: unset; }
+  .tip { position: fixed; z-index: 60; pointer-events: none; padding: 4px 9px; border-radius: 8px; background: rgba(16, 21, 28, .92); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+
+  /* ============================================================ time player */
+  .player { position: sticky; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 14px; margin: 0 -20px -28px; padding: 10px 20px 12px; background: var(--panel);
+            border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(15, 26, 43, .06); }
+  .pl-ctrl { display: flex; align-items: center; gap: 4px; flex: none; }
+  .pl-ctrl .icon-btn { width: 34px; height: 34px; }
+  #btn-play { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .1s, background .12s; }
+  #btn-play:hover { background: var(--accent-ink); color: #fff; }
+  #btn-play:active { transform: scale(.94); }
+  #btn-play .i { width: 18px; height: 18px; }
+  .tl-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .tl-scroll::-webkit-scrollbar { display: none; }
   #tl-inner { position: relative; }
   #tl-days, #tl-cells { display: grid; }
-  #tl-days div { font-size: 12.5px; font-weight: 700; text-align: center; padding: 3px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                 background: var(--soft); border-left: 1px solid var(--line); }
-  #tl-days div:first-child { border-left: 0; }
-  #tl-mrow { position: relative; height: 32px; }
-  #tl-mark { position: absolute; top: 3px; transform: translateX(-50%); background: #fff; color: #111; border: 1px solid #7d8791; border-radius: 4px;
-             padding: 3px 9px; font: 700 13.5px/1.2 ui-monospace, Menlo, Consolas, monospace; box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; pointer-events: none; }
-  #tl-cells button { appearance: none; border: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); background: var(--track); color: var(--ink);
-                     height: 28px; padding: 0; font: 600 11.5px/1 var(--font); cursor: pointer; }
-  #tl-cells button:first-child { border-left: 0; }
-  #tl-cells button:hover:not(.sel) { background: color-mix(in srgb, var(--track) 70%, var(--blue)); }
-  #tl-cells button.sel { background: var(--red); color: #fff; }
+  #tl-days div { font-size: 11px; font-weight: 650; text-align: left; padding: 0 0 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); border-left: 1px solid var(--line2); letter-spacing: .02em; }
+  #tl-days div:first-child { border-left-color: transparent; }
+  #tl-mrow { position: relative; height: 24px; }
+  #tl-mark { position: absolute; top: 2px; transform: translateX(-50%); background: var(--ink); color: var(--panel); border-radius: 7px; padding: 2px 8px; font: 650 11.5px/1.5 var(--font); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; transition: left .12s var(--ease); }
+  #tl-mark::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 1px; z-index: -1; }
+  #tl-cells button { display: block; width: 100%; height: 16px; padding: 0; border-left: 1px solid var(--line2); background: transparent; color: var(--muted); font: 600 10px/16px var(--font); text-align: left; text-indent: 4px; overflow: hidden; transition: background .1s; }
+  #tl-cells button:first-child { border-left-color: transparent; }
+  #tl-cells button:hover:not(.sel) { background: var(--hover); }
+  #tl-cells button.sel { background: var(--accent-bg); color: var(--accent-ink); }
   /* the slider: its thumb centre runs from the middle of the first hour cell to the middle of the last one, so it stays over the cell it selects */
-  #tl-slide { --thumb: 20px; --n: 1; padding-top: 6px; }
-  #tl-range { appearance: none; -webkit-appearance: none; display: block; height: 24px; margin: 0 0 0 calc(50% / var(--n) - var(--thumb) / 2); width: calc(100% * (var(--n) - 1) / var(--n) + var(--thumb));
+  #tl-slide { --thumb: 18px; --n: 1; padding-top: 2px; }
+  #tl-range { appearance: none; -webkit-appearance: none; display: block; height: 22px; margin: 0 0 0 calc(50% / var(--n) - var(--thumb) / 2); width: calc(100% * (var(--n) - 1) / var(--n) + var(--thumb));
               background: transparent; cursor: pointer; touch-action: pan-y; }
-  #tl-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
-  #tl-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--track); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
-  #tl-range::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 20px; margin-top: -7px; border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-  #tl-range::-moz-range-thumb { width: calc(var(--thumb) - 4px); height: 16px; border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-  #tl-range:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
-  .tl-ctrl { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }
-  .tl-ctrl .row { display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
-  .tl-ctrl button { appearance: none; border: 0; border-radius: 6px; background: var(--navy); color: #fff; font: 700 16px/1 var(--font); min-width: 36px; padding: 7px 10px; cursor: pointer; }
-  .tl-ctrl button:hover { background: var(--blue); }
-  #speed { display: inline-block; min-width: 1.2em; text-align: center; }
+  #tl-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+  #tl-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+  #tl-range::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: 18px; margin-top: -7px; border-radius: 50%; background: var(--panel); border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); transition: transform .1s; }
+  #tl-range::-moz-range-thumb { width: calc(var(--thumb) - 6px); height: 12px; border-radius: 50%; background: var(--panel); border: 3px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+  #tl-range:active::-webkit-slider-thumb { transform: scale(1.15); }
+  #tl-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .speed { display: flex; align-items: center; gap: 2px; flex: none; padding: 3px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; font-weight: 650; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .speed button { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); }
+  .speed button:hover { background: var(--panel); color: var(--ink); }
+  .speed .i { width: 13px; height: 13px; }
+  .speed .lbl { padding: 0 2px 0 6px; color: var(--muted); font-weight: 600; }
+  #speed { min-width: 1.4em; text-align: center; }
 
-  /* ---- main layout */
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 0 16px; align-items: start; padding: 0 14px; }
-  .mapcol { grid-column: 1; grid-row: 1; min-width: 0; }
-  .side { grid-column: 2; grid-row: 1 / span 2; }
-  .plumes { grid-column: 1; grid-row: 2; }
-  .maphead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 20px; margin: 2px 0 6px; }
-  #mh-title { font-size: 23px; font-weight: 800; color: var(--head); line-height: 1.15; }
-  #mh-sub { display: block; font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 1px; }
-  #mh-run { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre; text-align: left; }
-  .mapcard { position: relative; background: #fff; border: 1px solid var(--line); overflow: hidden; }
-  .mapcard canvas { display: block; width: 100%; height: auto; cursor: crosshair; }
-  .mapcard .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px 20px 20px 84px;
-                  background: rgba(255,255,255,.84); color: #1c2128; font-size: 15px; }
-  .zoomctl { position: absolute; left: 3.2%; top: 3.4%; display: flex; flex-direction: column; gap: 4px; align-items: stretch; z-index: 2; width: 38px; }
-  .zoomctl button { appearance: none; border: 1px solid #7d8791; border-radius: 5px; background: rgba(255,255,255,.94); color: #1c2128; font: 700 18px/1 var(--font);
-                    height: 34px; padding: 0; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-  .zoomctl button.txt { font-size: 11px; }
-  .zoomctl button:hover:not(:disabled) { background: #fff; border-color: #27487f; }
-  .zoomctl button:disabled { opacity: .4; cursor: default; }
-  .zoomctl button[aria-pressed="true"] { background: var(--red); color: #fff; border-color: var(--red); }
-  .zoomctl .zr { text-align: center; font: 700 11px/1.2 var(--font); color: #1c2128; background: rgba(255,255,255,.94); border: 1px solid #7d8791; border-radius: 5px; padding: 3px 0; }
-  .mapcard canvas.drag { cursor: grabbing; }
-  .notice { margin: 8px 0 0; padding: 6px 10px; border-radius: 6px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; }
-  .tip { position: fixed; z-index: 5; pointer-events: none; padding: 3px 8px; border-radius: 6px; background: #1c2128; color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  /* ============================================================ inspector (right) */
+  .insp-head { padding: 14px 16px 6px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .sec { border-bottom: 1px solid var(--line); interpolate-size: allow-keywords; }
+  .sec > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 16px; cursor: pointer; user-select: none; font-size: 13px; font-weight: 700; color: var(--ink); transition: background .12s; }
+  .sec > summary::-webkit-details-marker { display: none; }
+  .sec > summary:hover { background: var(--hover); }
+  .sec > summary .i { width: 15px; height: 15px; margin-left: auto; color: var(--muted); transition: transform .2s var(--ease); transform: rotate(-90deg); }
+  .sec[open] > summary .i { transform: none; }
+  .sec > summary .hint { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-left: 2px; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec::details-content { block-size: 0; overflow: clip; transition: block-size .22s var(--ease), content-visibility .22s allow-discrete; }
+  .sec[open]::details-content { block-size: auto; }
+  .sec .in { padding: 2px 16px 16px; }
+  .sublabel { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin: 12px 0 6px; }
+  .sublabel:first-child { margin-top: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line2); font-size: 12.5px; font-weight: 550; color: var(--ink2); transition: background .1s, border-color .1s, color .1s; }
+  .chips button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--hover); border-color: var(--muted); }
+  .chips button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-ink); font-weight: 650; }
+  .chips button:disabled { opacity: .4; cursor: not-allowed; }
+  .chips.members button { padding-left: 9px; }
+  .chips.members button::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--accent); vertical-align: 1px; }
+  .chips.members button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+  .chips.members button[aria-pressed="false"]::before { background: var(--line2); }
+  .switches { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+  .switches button { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 12.5px; text-align: left; color: var(--ink2); }
+  .switches button::after { content: ""; flex: none; width: 28px; height: 16px; border-radius: 999px; background-color: var(--track); transition: background-color .15s, background-position .15s var(--ease);
+                            background-image: radial-gradient(circle closest-side, #fff 96%, transparent 100%); background-repeat: no-repeat; background-size: 12px 12px; background-position: 2px 50%; }
+  .switches button[aria-pressed="true"] { color: var(--ink); font-weight: 600; }
+  .switches button[aria-pressed="true"]::after { background-color: var(--accent); background-position: calc(100% - 2px) 50%; }
+  .switches button:disabled { opacity: .4; cursor: not-allowed; }
+  .note { color: var(--muted); font-size: 12px; margin: 10px 0 0; line-height: 1.5; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
+  .tile { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
+  .tile .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .tile .v { font-size: 18px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .tile .u { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .ramp { height: 9px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line); }
+  .rampl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 3px 0 0; font-variant-numeric: tabular-nums; }
+  .blurb { color: var(--ink2); font-size: 12.5px; line-height: 1.55; margin: 0; }
 
-  /* ---- sidebar */
-  .panel { border: 1px solid var(--line); background: var(--surface); margin-bottom: 12px; }
-  .panel > h2 { margin: 0; padding: 6px 10px; font-size: 15.5px; font-weight: 800; color: var(--title); background: var(--soft); border-bottom: 1px solid var(--line); }
-  .panel > .body { padding: 8px; }
-  .rows { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-  .rows.three { grid-template-columns: repeat(3, 1fr); }
-  .rows button { appearance: none; text-align: left; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--ink);
-                 font: 500 13.5px/1.2 var(--font); cursor: pointer; }
-  .rows button::before { content: "\2610\00a0"; }
-  .rows button[aria-pressed="true"] { background: var(--on); border-color: color-mix(in srgb, var(--on) 60%, #000); font-weight: 700; }
-  .rows button[aria-pressed="true"]::before { content: "\2611\00a0"; }
-  .rows button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--soft); }
-  .rows button:disabled { opacity: .42; cursor: not-allowed; }
-  .rows.members button[aria-pressed="false"] { text-decoration: line-through; opacity: .7; }
-  .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-  .btns.five { grid-template-columns: repeat(5, 1fr); }
-  .btns.one { grid-template-columns: 1fr; }
-  .btns button { appearance: none; border: 0; border-radius: 5px; background: var(--navy); color: #fff; font: 600 14px/1.15 var(--font); padding: 9px 6px; cursor: pointer; }
-  .btns button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--blue); }
-  .btns button[aria-pressed="true"] { background: var(--red); }
-  .btns button:disabled { opacity: .4; cursor: not-allowed; }
-  .sublabel { font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
-  .tile { background: var(--soft); border-radius: 4px; padding: 6px 8px; }
-  .tile .k { font-size: 12px; color: var(--muted); }
-  .tile .v { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .tile .u { font-size: 12px; color: var(--muted); font-weight: 500; margin-left: 2px; }
-  .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
-  #chart { width: 100%; height: auto; display: block; cursor: crosshair; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
-  .keys { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
-  .keys li { padding: 2px 0; }
-  kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--soft); font: 600 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
-  .links { margin: 0; padding: 0; list-style: none; font-size: 14px; }
-  .links li { padding: 3px 0; }
-  .links a { color: var(--title); font-weight: 600; }
-
-  /* ---- member grids */
+  /* ============================================================ member grids */
+  #stampwrap { margin-top: 4px; }
   #stamps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .stamp { background: #fff; border: 2px solid var(--line); border-radius: 4px; padding: 4px; text-align: center; overflow: hidden; }
-  .stamp canvas { width: 100%; height: auto; display: block; cursor: pointer; }
-  .stamp .cap { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #59636e; padding: 2px 6px 4px; font-weight: 700; }
-  .stamp.off { opacity: .35; }
+  .stamp { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 4px; text-align: center; overflow: hidden; box-shadow: var(--shadow); transition: transform .15s var(--ease), box-shadow .15s; color: #59636e; }
+  .stamp:hover { transform: translateY(-2px); }
+  .stamp canvas { width: 100%; height: auto; display: block; cursor: pointer; border-radius: 6px; }
+  .stamp .cap { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #3d4858; padding: 3px 8px 5px; font-weight: 650; }
+  .stamp .cap span:last-child { font-size: 11px; font-weight: 600; color: #7a8696; }
+  .stamp.off { opacity: .4; }
   #stamps.pctl { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
-  #stamps.pctl .cap { font-size: 12px; }
+  #stamps.pctl .cap { font-size: 11.5px; }
   #stamplegend { margin-bottom: 12px; }
-  #stamplegend canvas { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; background: #fff; border: 1px solid var(--line); }
+  #seg-mode > div + div { margin-top: 14px; }
+  #stamplegend canvas { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 
-
-  /* ---- plumes */
-  .plumes { margin-top: 2px; border: 1px solid var(--line); background: var(--surface); }
-  .plumes > h2 { margin: 0; padding: 6px 10px; font-size: 15.5px; font-weight: 800; color: var(--title); background: var(--soft); border-bottom: 1px solid var(--line); }
-  .plumehead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 10px 0; }
-  .plumehead label { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-  .plumehead select { font-size: 14px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); max-width: min(330px, 100%); }
-  .plumegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 12px; padding: 10px; }
+  /* ============================================================ point forecast (plumes, p-type, table) */
+  .plumes { margin-top: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); content-visibility: auto; contain-intrinsic-size: auto 1100px; }
+  .ph { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 18px 12px; border-bottom: 1px solid var(--line); }
+  .ph h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+  .ph h2 small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pick { display: inline-flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; height: 34px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; color: var(--muted); font-weight: 600; transition: border-color .12s; }
+  .pick:hover, .pick:focus-within { border-color: var(--line2); }
+  .pick select { appearance: none; -webkit-appearance: none; border: 0; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238e9aaa' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center;
+                 height: 30px; padding: 0 26px 0 2px; font-size: 13px; font-weight: 650; color: var(--ink); max-width: min(280px, 56vw); cursor: pointer; outline-offset: 4px; }
+  .pick select option, .pick select optgroup { color: #111; background: #fff; }
+  .sub { border-bottom: 1px solid var(--line); }
+  .sub:last-of-type { border-bottom: 0; }
+  .sub > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 12px 18px; cursor: pointer; user-select: none; font-size: 13px; font-weight: 700; transition: background .12s; }
+  .sub > summary::-webkit-details-marker { display: none; }
+  .sub > summary:hover { background: var(--hover); }
+  .sub > summary .i { width: 15px; height: 15px; color: var(--muted); transition: transform .2s var(--ease); }
+  .sub[open] > summary .i { transform: rotate(90deg); }
+  .sub::details-content { block-size: 0; overflow: clip; transition: block-size .22s var(--ease), content-visibility .22s allow-discrete; }
+  .sub[open]::details-content { block-size: auto; }
+  .sub .in { padding: 2px 18px 16px; }
+  .plumegrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 14px; }
   .plume { margin: 0; min-width: 0; }
-  .plume canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); cursor: crosshair; background: var(--surface); }
-  .plume figcaption { font-size: 12.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .plumes .note { margin: 0; padding: 0 10px 10px; }
-  .plumes .legend { padding: 0 10px 6px; margin-top: 0; }
-  .plumes .legend i.dot { width: 9px; height: 9px; border: 2px solid; border-radius: 50%; margin-right: 5px; }
-
-  /* ---- point extras: precipitation-type timeline and forecast table */
-  .ptx { padding: 0 10px 10px; }
-  .ptx h3 { margin: 12px 0 6px; font-size: 14.5px; font-weight: 800; color: var(--title); }
-  #pt-canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: var(--surface); touch-action: pan-y; cursor: crosshair; }
-  .ptcap { font-size: 12.5px; color: var(--muted); margin-top: 4px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
-  .ptwrap { overflow-x: auto; border: 1px solid var(--line); }
-  #pt-table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #pt-table th, #pt-table td { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
-  #pt-table th:first-child, #pt-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
-  #pt-table th { background: var(--soft); font-weight: 800; cursor: pointer; user-select: none; }
+  .plume canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; cursor: crosshair; background: var(--panel); touch-action: pan-y; }
+  .plume figcaption { font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
+  .legend i.dot { width: 9px; height: 9px; border: 2px solid; border-radius: 50%; }
+  #pt-canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); touch-action: pan-y; cursor: crosshair; }
+  .ptcap { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+  .tblbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .ptwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+  #pt-table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  #pt-table th, #pt-table td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  #pt-table tr:last-child td { border-bottom: 0; }
+  #pt-table th:first-child, #pt-table td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+  #pt-table th { background: var(--soft); font-weight: 700; font-size: 11.5px; color: var(--ink2); cursor: pointer; user-select: none; position: sticky; top: 0; }
+  #pt-table th:first-child { background: var(--soft); }
   #pt-table th.sorted::after { content: attr(data-dir); margin-left: 3px; }
-  #pt-table tr:hover td { background: color-mix(in srgb, var(--soft) 70%, transparent); }
+  #pt-table tbody tr:hover td { background: var(--hover); }
   #pt-table .mix i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 2px 0 6px; vertical-align: -1px; }
-
-  /* ---- basemap key */
-  .ramp { height: 11px; border: 1px solid var(--line); border-radius: 2px; }
-  .rampl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin: 2px 0 0; font-variant-numeric: tabular-nums; }
-  .sublabel.first { margin-top: 0; }
-
-  @media (hover: none) { #p-keys { display: none; } }                                      /* keyboard shortcuts mean nothing on a touch screen */
-  .plume canvas { touch-action: pan-y; }                                                    /* a vertical swipe scrolls the page, a tap or horizontal drag reads the plume */
-  .pltip { position: fixed; z-index: 20; pointer-events: none; max-width: min(320px, 94vw); padding: 7px 10px; border-radius: 8px; background: #1c2128; color: #fff; font-size: 13px; line-height: 1.5;
-           font-variant-numeric: tabular-nums; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
-  .pltip b { font-weight: 700; } .pltip .t2 { color: #aab4bf; font-size: 12px; margin-bottom: 3px; }
+  .pltip { position: fixed; z-index: 60; pointer-events: none; max-width: min(320px, 94vw); padding: 8px 11px; border-radius: 10px; background: rgba(16, 21, 28, .94); color: #fff; font-size: 12.5px; line-height: 1.5; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-lg); }
+  .pltip b { font-weight: 700; } .pltip .t2 { color: #aab4bf; font-size: 11.5px; margin-bottom: 3px; }
   .pltip .row { display: flex; justify-content: space-between; gap: 16px; } .pltip .row.est { color: #ffd78a; }
   .pltip .sw { display: inline-block; width: 14px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 7px; }
-  footer { margin: 18px 14px 0; color: var(--muted); font-size: 12.5px; }
-  footer a { color: inherit; }
-  .hidetop .topbar, .hidetop .tabs, .hidetop .subtabs { display: none; }
+
+  /* ============================================================ help dialog, toast, drawer scrim */
+  dialog { border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(680px, 94vw); max-height: min(86dvh, 760px); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-lg); overflow: hidden; }
+  dialog[open] { display: flex; flex-direction: column; animation: pop .18s var(--ease); }
+  dialog::backdrop { background: rgba(8, 12, 18, .5); animation: fadein0 .18s; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+  @keyframes fadein0 { from { opacity: 0; } }
+  .dh { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 12px 20px; border-bottom: 1px solid var(--line); }
+  .dh h2 { margin: 0; font-size: 16px; }
+  .db { overflow: auto; padding: 6px 20px 20px; }
+  .db h3 { margin: 18px 0 8px; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+  .keys li { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink2); }
+  .keys li span { display: inline-flex; gap: 4px; }
+  .links { margin: 0; padding: 0; list-style: none; font-size: 13.5px; }
+  .links li { padding: 4px 0; color: var(--ink2); }
+  .links a, .about a { color: var(--accent-ink); font-weight: 600; text-underline-offset: 2px; }
+  .about { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 0; }
+  .toast { position: fixed; left: 50%; bottom: 84px; transform: translate(-50%, 12px); z-index: 70; padding: 9px 16px; border-radius: 999px; background: var(--ink); color: var(--panel); font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s var(--ease); box-shadow: var(--shadow-lg); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .scrim { display: none; }
+  .prodbar { display: none; }
+
+  /* ============================================================ narrower than a laptop: the navigator becomes a drawer, controls stack under the map */
+  @media (max-width: 1500px) { :root { --navw: 244px; --inspw: 304px; } }
   @media (max-width: 1060px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
-    .mapcol, .side, .plumes { grid-column: 1; grid-row: auto; }                         /* map, then the controls, then the plumes at the bottom */
-    .side .panel > h2 { position: relative; padding-right: 34px; cursor: pointer; user-select: none; }
-    .side .panel > h2::after { content: "\25BE"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; }
-    .side .panel.collapsed > h2::after { content: "\25B8"; }
-    .side .panel.collapsed > h2 { border-bottom-color: transparent; }
-    .side .panel.collapsed > .body { display: none; }
+    :root { --top: 52px; }
+    .brand small { display: none; }
+    .body { display: flex; flex-direction: column; align-items: stretch; }
+    .center { display: contents; }
+    .mapcol { order: 1; padding: 12px 14px 12px; }
+    .player { order: 2; position: static; margin: 0 14px;  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); flex-wrap: wrap; }
+    .insp { order: 3; position: static; height: auto; overflow: visible; border: 0; background: transparent; padding: 14px 14px 0; }
+    body.insp-closed .insp { display: block; }
+    .insp-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+    .insp-head { display: none; }
+    .sec:last-child { border-bottom: 0; }
+    .plumes { order: 4; margin: 14px 14px 24px; }
+    .nav { position: fixed; z-index: 50; top: 0; bottom: 0; left: 0; width: min(88vw, 360px); height: auto; transform: translateX(-104%); transition: transform .24s var(--ease); box-shadow: var(--shadow-lg); display: block !important; border-right: 0; padding-top: env(safe-area-inset-top); }
+    body.nav-open .nav { transform: none; }
+    body.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(8, 12, 18, .5); animation: fadein0 .2s; }
+    body.nav-closed .nav { display: block !important; }
+    .mapcard { width: 100%; }
+    .navclose { display: inline-grid; }
+    .prodbar { display: flex; align-items: center; gap: 10px; width: calc(100% - 28px); margin: 12px 14px 0; padding: 9px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); text-align: left; order: 0; }
+    .prodbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; font-size: 14px; }
+    .prodbar small { display: block; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; }
+    .prodbar .i { color: var(--muted); }
+    #btn-insp { display: none; }
+    .crumb { display: none; }
+    .mh-r { width: 100%; flex-direction: row-reverse; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+    #mh-run { text-align: left; }
     #stamps, #stamps.pctl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .titlebox { text-align: left; }
-    .topbar { flex-direction: column-reverse; align-items: flex-start; }
-    .timeline { flex-direction: column; align-items: stretch; }
-    .tl-ctrl { flex-direction: row; justify-content: space-between; }
-    .tabs button { font-size: 15px; padding: 10px 14px; }
-    .tabs, .subtabs { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-                      mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }                /* fades at the right edge: there is more to swipe */
-    .tabs::-webkit-scrollbar, .subtabs::-webkit-scrollbar { display: none; }
-    .tabs button, .subtabs button { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+    .tl-scroll { order: 3; flex-basis: 100%; }
+    .player { gap: 10px; }
+    .speed { margin-left: auto; }
   }
+  @media (max-width: 720px) {
+    .runpill, .brand small, .status:not(.err) { display: none; }
+    .zoomctl button { height: 30px; width: 34px; }
+    .mh-r { flex-direction: column; align-items: flex-start; }
+    .brand h1 { font-size: 14px; }
+    #mh-title { font-size: 19px; }
+    .switches { grid-template-columns: 1fr; }
+    .keys { grid-template-columns: 1fr; }
+    #stamps, #stamps.pctl { gap: 8px; }
+  }
+  @media (hover: none) { .keyhint { display: none; } }
+  body.focus .nav, body.focus .insp { display: none; }
+  body.focus { --navw: 0px; --inspw: 0px; }
 </style>
 </head>
 <body class="app">
-<div class="wrap">
-  <header class="topbar">
-    <div class="selects">
-      <label>Date: <select id="sel-date" aria-label="Run date"></select></label>
-      <label>Run: <select id="sel-run" aria-label="Run hour"></select></label>
-      <label>Sector: <select id="sel-sector" aria-label="Sector"><option>New England</option></select></label>
-    </div>
-    <div class="titlebox">
-      <h1>RRFS Winter Weather Ensemble Viewer</h1>
-      <div class="status" id="status" aria-live="polite">Loading…</div>
-    </div>
-  </header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.6.6 0 0 0 .9.5l11-6.8a.6.6 0 0 0 0-1L8.9 4.7a.6.6 0 0 0-.9.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M19 6v12l-9-6z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5 6v12l9-6z" fill="currentColor"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 32 32"><path d="M16 5v22M6.5 10.5l19 11M6.5 21.5l19-11"/></symbol>
+</defs></svg>
+<a class="skip" href="#map">Skip to the map</a>
 
-  <nav class="tabs" id="seg-group" aria-label="Topic"></nav>
-  <nav class="subtabs grp" id="seg-groups" aria-label="Group" hidden></nav>
-  <nav class="subtabs" id="seg-product" aria-label="Product"></nav>
+<header class="topbar">
+  <button type="button" class="icon-btn" id="btn-nav" aria-label="Show or hide the product list" aria-expanded="true" aria-controls="nav" title="Products"><svg class="i"><use href="#i-menu"/></svg></button>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg class="i"><use href="#i-logo"/></svg></div>
+    <div><h1>RRFS Winter Weather</h1><small>Ensemble viewer · New England</small></div>
+  </div>
+  <div class="runpill" title="Model run shown"><span id="sel-date">–</span><i></i><span id="sel-run">–</span><i></i><span id="sel-sector">New England</span></div>
+  <div class="spacer"></div>
+  <div class="status" id="status" aria-live="polite">Loading…</div>
+  <button type="button" class="icon-btn" id="btn-theme" aria-label="Colour theme: automatic" title="Theme: automatic"><svg class="i"><use href="#i-auto"/></svg></button>
+  <button type="button" class="icon-btn" id="btn-help" aria-label="Shortcuts and about" title="Shortcuts, links and about (?)"><svg class="i"><use href="#i-help"/></svg></button>
+  <button type="button" class="icon-btn" id="btn-insp" aria-label="Show or hide the options panel" aria-expanded="true" aria-controls="insp" title="Options panel"><svg class="i"><use href="#i-panel"/></svg></button>
+</header>
 
-  <section class="timeline" aria-label="Forecast time">
-    <div class="tl-scroll">
-      <div id="tl-inner">
-        <div id="tl-days"></div>
-        <div id="tl-mrow"><div id="tl-mark"></div></div>
-        <div id="tl-cells" role="group" aria-label="Forecast hour"></div>
-        <div id="tl-slide"><input type="range" id="tl-range" min="0" max="0" step="1" value="0" aria-label="Forecast time slider"></div>
-      </div>
-    </div>
-    <div class="tl-ctrl">
-      <div class="row"><button type="button" id="spd-down" aria-label="Slower">−</button><span>SPEED: <span id="speed">3</span></span><button type="button" id="spd-up" aria-label="Faster">+</button></div>
-      <div class="row"><button type="button" id="btn-prev" aria-label="Previous time">&lt;</button><button type="button" id="btn-play" aria-label="Play">▶</button><button type="button" id="btn-next" aria-label="Next time">&gt;</button></div>
-    </div>
-  </section>
+<button type="button" class="prodbar" id="btn-prod" aria-label="Choose a product"><span><small id="pb-fam"></small><b id="pb-name" style="font-weight:inherit"></b></span><svg class="i"><use href="#i-down"/></svg></button>
 
-  <div class="layout">
-    <section class="mapcol" aria-label="Map">
+<div class="body">
+  <!-- ---------------------------------------------------------------- product navigator -->
+  <nav class="nav" id="nav" aria-label="Products">
+    <div class="navsearch"><label><svg class="i"><use href="#i-search"/></svg><input id="nav-q" type="search" placeholder="Search products" autocomplete="off" spellcheck="false" aria-label="Search products"><kbd class="keyhint">/</kbd></label><button type="button" class="icon-btn navclose" id="nav-close" aria-label="Close the product list"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="navtree" id="navtree"></div>
+  </nav>
+
+  <div class="center">
+    <!-- ---------------------------------------------------------------- map -->
+    <section class="mapcol" id="mapcol" aria-label="Map">
       <div class="maphead">
-        <div><span id="mh-title"></span><span id="mh-sub"></span></div>
-        <div id="mh-run"></div>
+        <div class="mh-l"><div class="crumb" id="mh-crumb"></div><h2 id="mh-title"></h2><p id="mh-sub"></p></div>
+        <div class="mh-r">
+          <div class="tools">
+            <div class="segmented" id="seg-layout" role="group" aria-label="Layout"></div>
+            <button type="button" class="icon-btn" id="btn-link" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="i"><use href="#i-link"/></svg></button>
+            <button type="button" class="icon-btn" id="btn-png" disabled aria-label="Download the map as a PNG" title="Download the map as a PNG, with title, init time and valid time (s)"><svg class="i"><use href="#i-dl"/></svg></button>
+          </div>
+          <div id="mh-run"></div>
+        </div>
       </div>
       <div id="mapwrap">
         <div class="mapcard"><canvas id="map" width="1200" height="836" tabindex="0" aria-label="Map"></canvas>
           <div class="zoomctl" role="group" aria-label="Map zoom">
-            <button type="button" id="z-in" aria-label="Zoom in" title="Zoom in (+ or scroll wheel)">+</button>
-            <button type="button" id="z-out" aria-label="Zoom out" title="Zoom out (- or scroll wheel)">&minus;</button>
-            <button type="button" id="z-reset" class="txt" aria-label="Full view" title="Full view (0)">Full</button>
-            <button type="button" id="z-cells" class="txt" aria-pressed="false" title="Show the raw 3 km model cells instead of interpolated values">Cells</button>
+            <button type="button" id="z-in" aria-label="Zoom in" title="Zoom in (+ or scroll wheel)"><svg class="i"><use href="#i-plus"/></svg></button>
+            <button type="button" id="z-out" aria-label="Zoom out" title="Zoom out (- or scroll wheel)"><svg class="i"><use href="#i-minus"/></svg></button>
+            <button type="button" id="z-reset" aria-label="Full view" title="Full view (0)"><svg class="i"><use href="#i-fit"/></svg></button>
+            <button type="button" id="z-cells" aria-pressed="false" aria-label="Raw model cells" title="Show the raw 3 km model cells instead of interpolated values"><svg class="i"><use href="#i-grid"/></svg></button>
             <div class="zr" id="z-read" aria-live="polite">1&times;</div>
-          </div><div class="msg" id="msg" hidden></div></div>
+          </div><div class="msg" id="msg" role="status" hidden></div></div>
       </div>
-      <p class="notice" id="notice" hidden></p>
+      <p class="notice" id="notice" role="button" tabindex="0" aria-expanded="false" title="Click to show all of this note" hidden></p>
       <section id="stampwrap" hidden>
         <div id="stamplegend"><canvas id="slegend" width="1200" height="96"></canvas></div>
         <div id="stamps"></div>
       </section>
     </section>
 
-    <aside class="side" aria-label="Options">
-      <div class="panel"><h2>Ensemble View</h2><div class="body"><div class="rows" id="seg-mode" role="group" aria-label="Ensemble view"></div>
-        <div id="g-lpmm"><div class="sublabel">LPMM calculation domain (patches are 1/3 of it)</div><div class="rows three" id="seg-lpmm" role="group" aria-label="LPMM calculation domain"></div></div>
-        <div id="g-thr"><div class="sublabel">Probability of</div><div class="rows" id="seg-thr" role="group" aria-label="Probability threshold"></div></div></div></div>
-      <div class="panel" id="g-window"><h2>Accumulation Window</h2><div class="body"><div class="rows three" id="seg-window" role="group" aria-label="Accumulation window"></div></div></div>
-      <div class="panel"><h2>Members</h2><div class="body">
-        <div class="rows members" id="seg-members" role="group" aria-label="Members in the member mean"></div>
-        <div class="sublabel">Show one member alone</div><div class="btns five" id="seg-single" role="group" aria-label="Single member"></div></div></div>
-      <div class="panel"><h2>Other Views</h2><div class="body"><div class="btns" id="seg-layout" role="group" aria-label="Layout"></div></div></div>
-      <div class="panel" id="p-gis"><h2>Map Layers</h2><div class="body"><div class="rows" id="seg-gis" role="group" aria-label="Map layers"></div>
-        <p class="note">Map view only (the county lines also show on the small maps); everything switched on appears in the PNG. Roads and cities: Natural Earth 1:10m, so roads are generalised. Towns: GeoNames. Peaks: USGS / Wikipedia.</p></div></div>
-      <div class="panel" id="p-base" hidden><h2>Basemap</h2><div class="body">
-        <div class="sublabel first">Relief over the data</div><div class="rows three" id="seg-relief" role="group" aria-label="Relief over the data"></div>
-        <div class="sublabel">Land elevation</div><div class="ramp" id="rp-land"></div><div class="rampl" id="rl-land"></div>
-        <div class="sublabel">Ocean depth</div><div class="ramp" id="rp-ocean"></div><div class="rampl" id="rl-ocean"></div>
-        <div class="sublabel">Lake depth</div><div class="ramp" id="rp-lake"></div><div class="rampl" id="rl-lake"></div>
-        <p class="note">Land is tinted by elevation and hill-shaded, oceans and lakes by depth. The basemap is always under the map, whatever product and layers are shown; the
-          control sets how much of the relief shows through the data colours (it never changes which colour means what). <span id="base-credit"></span></p></div></div>
-      <div class="panel"><h2>Export</h2><div class="body"><div class="btns one"><button type="button" id="btn-png" disabled title="Save the current map as a PNG with title, subtitle, init time and valid time">⬇ Download PNG</button></div>
-        <p class="note">Map view only. The image has the title, subtitle, init (run) time and valid time on top.</p></div></div>
-      <div class="panel" id="p-summary"><h2 id="sum-title">New England land area</h2><div class="body">
-        <div class="tiles" id="tiles"></div>
-        <p class="note" id="blurb"></p></div></div>
-      <div class="panel" id="p-keys"><h2>Keyboard Shortcuts</h2><div class="body"><ul class="keys">
-        <li><kbd>&lt;</kbd> / <kbd>←</kbd> previous time</li><li><kbd>&gt;</kbd> / <kbd>→</kbd> next time</li>
-        <li><kbd>p</kbd> / <kbd>space</kbd> play / pause</li><li><kbd>h</kbd> toggle top menu</li><li><kbd>s</kbd> save the map as a PNG</li><li>Click the map to move the plumes to that point</li>
-        <li><kbd>+</kbd> / <kbd>-</kbd> zoom, <kbd>0</kbd> full view, <kbd>shift</kbd>+arrows pan; scroll wheel, drag and double-click also work</li></ul></div></div>
-      <div class="panel"><h2>More Information</h2><div class="body"><ul class="links">
-        <li><a href="https://registry.opendata.aws/noaa-rrfs/">RRFS data on NOAA Open Data (AWS)</a></li>
-        <li><a href="https://github.com/aaronperry-dev/rrfs-winterwx-viewer#readme">Products and methods (README)</a></li>
-        <li><a href="https://github.com/aaronperry-dev/rrfs-winterwx-viewer">Source code</a></li>
-        <li>Snow growth (DGZ) science: <a href="https://www.weather.gov/media/mdl/SLR.pdf">NWS MDL Cobb method</a>, <a href="https://vlab.noaa.gov/web/forecast-guide/-/snow-asset-publisher">NOAA snow forecasting guide</a>, <a href="https://www.weather.gov/lmk/winter-precip">NWS winter precipitation</a>, <a href="https://www.weather.gov/bis/winter_diag">DGZ diagnostics</a>, <a href="https://arxiv.org/abs/1211.5555">Nakaya diagram</a> (more in the README)</li></ul></div></div>
-    </aside>
-
-    <section class="plumes" id="plumes" aria-label="Ensemble plumes">
-      <h2>Ensemble plumes · accumulated QPF and snowfall</h2>
-      <div class="plumehead">
-        <label>Location <select id="pl-loc" aria-label="Plume location"></select></label>
-        <label>Snowfall <select id="pl-snow-sel" aria-label="Snowfall method for the plume"></select></label>
-      </div>
-      <div class="plumegrid">
-        <figure class="plume"><canvas id="pl-qpf" width="1000" height="640" tabindex="0" aria-label="Accumulated QPF by member at the chosen location"></canvas><figcaption id="pl-qpf-stat"></figcaption></figure>
-        <figure class="plume"><canvas id="pl-snow" width="1000" height="640" tabindex="0" aria-label="Accumulated snowfall by member at the chosen location"></canvas><figcaption id="pl-snow-stat"></figcaption></figure>
-      </div>
-      <div class="legend" id="pl-legend"></div>
-      <p class="note" id="pl-note"></p>
-      <div class="ptx" id="ptx">
-        <h3>Precipitation type at this location</h3>
-        <canvas id="pt-canvas" width="1000" height="440" tabindex="0" aria-label="Precipitation type by forecast hour at the chosen location"></canvas>
-        <div class="ptcap" id="pt-cap"></div>
-        <h3>Forecast table</h3>
-        <div class="plumehead" style="padding:4px 0 6px">
-          <label>Places <select id="pt-set" aria-label="Places in the table"></select></label>
-          <label>Snow through <select id="pt-when" aria-label="Forecast period for the snowfall columns">
-            <option value="24">24 h</option><option value="48">48 h</option><option value="0" selected>the end of the run</option></select></label>
+    <!-- ---------------------------------------------------------------- point forecast -->
+    <section class="plumes" id="plumes" aria-label="Point forecast">
+      <div class="ph">
+        <h2>Point forecast<small>Ensemble plumes, precipitation type and a table of places. Click the map to move the point.</small></h2>
+        <div class="picks">
+          <label class="pick">Location <select id="pl-loc" aria-label="Plume location"></select></label>
+          <label class="pick">Snowfall <select id="pl-snow-sel" aria-label="Snowfall method for the plume"></select></label>
         </div>
-        <div class="ptwrap"><table id="pt-table" aria-label="Snowfall and precipitation type by place"></table></div>
-        <p class="note" id="pt-note"></p>
+      </div>
+      <details class="sub" open>
+        <summary><svg class="i"><use href="#i-chev"/></svg>Accumulated QPF and snowfall by member</summary>
+        <div class="in">
+          <div class="plumegrid">
+            <figure class="plume"><canvas id="pl-qpf" width="1000" height="640" tabindex="0" aria-label="Accumulated QPF by member at the chosen location"></canvas><figcaption id="pl-qpf-stat"></figcaption></figure>
+            <figure class="plume"><canvas id="pl-snow" width="1000" height="640" tabindex="0" aria-label="Accumulated snowfall by member at the chosen location"></canvas><figcaption id="pl-snow-stat"></figcaption></figure>
+          </div>
+          <div class="legend" id="pl-legend"></div>
+          <p class="note" id="pl-note"></p>
+        </div>
+      </details>
+      <div id="ptx">
+        <details class="sub" open>
+          <summary><svg class="i"><use href="#i-chev"/></svg>Precipitation type at this location</summary>
+          <div class="in">
+            <canvas id="pt-canvas" width="1000" height="440" tabindex="0" aria-label="Precipitation type by forecast hour at the chosen location"></canvas>
+            <div class="ptcap" id="pt-cap"></div>
+          </div>
+        </details>
+        <details class="sub" open>
+          <summary><svg class="i"><use href="#i-chev"/></svg>Forecast table</summary>
+          <div class="in">
+            <div class="tblbar">
+              <label class="pick">Places <select id="pt-set" aria-label="Places in the table"></select></label>
+              <label class="pick">Snow through <select id="pt-when" aria-label="Forecast period for the snowfall columns">
+                <option value="24">24 h</option><option value="48">48 h</option><option value="0" selected>the end of the run</option></select></label>
+            </div>
+            <div class="ptwrap"><table id="pt-table" aria-label="Snowfall and precipitation type by place"></table></div>
+            <p class="note" id="pt-note"></p>
+          </div>
+        </details>
       </div>
     </section>
 
+    <!-- ---------------------------------------------------------------- time -->
+    <section class="player" aria-label="Forecast time">
+      <div class="pl-ctrl">
+        <button type="button" class="icon-btn" id="btn-prev" aria-label="Previous time" title="Previous time (←)"><svg class="i"><use href="#i-prev"/></svg></button>
+        <button type="button" id="btn-play" aria-label="Play" title="Play / pause (space)"><svg class="i"><use href="#i-play"/></svg></button>
+        <button type="button" class="icon-btn" id="btn-next" aria-label="Next time" title="Next time (→)"><svg class="i"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="tl-scroll">
+        <div id="tl-inner">
+          <div id="tl-days"></div>
+          <div id="tl-mrow"><div id="tl-mark"></div></div>
+          <div id="tl-cells" role="group" aria-label="Forecast hour"></div>
+          <div id="tl-slide"><input type="range" id="tl-range" min="0" max="0" step="1" value="0" aria-label="Forecast time slider"></div>
+        </div>
+      </div>
+      <div class="speed" role="group" aria-label="Playback speed"><span class="lbl">Speed</span><button type="button" id="spd-down" aria-label="Slower"><svg class="i"><use href="#i-minus"/></svg></button><span id="speed">3×</span><button type="button" id="spd-up" aria-label="Faster"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    </section>
   </div>
 
-  <footer>
-    Data: NOAA/NCEP RRFS v1 ensemble members and REFS mean from the <a href="https://registry.opendata.aws/noaa-rrfs/">NOAA Open Data (AWS S3)</a> bucket,
-    fetched field by field with byte-range requests. The member mean, spread, minimum, maximum, percentiles and probabilities are computed in your browser from the members
-    you leave switched on; the REFS mean is NOAA's own (it also blends time-lagged members and the HRRR). Basemap: terrain and bathymetry from the Mapzen / AWS Terrain Tiles (USGS, NOAA, GEBCO, SRTM), outlines from Natural Earth. Fields that need pressure-level profiles
-    (Kuchera and max-T-aloft snowfall, DGZ metrics, warm nose, gusts, blizzard) exist only for the members. <span id="demo-note"></span>
-  </footer>
+  <!-- ---------------------------------------------------------------- options -->
+    <aside class="insp" id="insp" aria-label="Options">
+     <div class="insp-wrap">
+      <div class="insp-head">Options</div>
+      <details class="sec" id="p-summary" open>
+        <summary><span id="sum-title">New England land area</span><svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in"><div class="tiles" id="tiles"></div></div>
+      </details>
+      <details class="sec" id="p-stat" open>
+        <summary>Ensemble view<span class="hint" id="hint-stat"></span><svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in">
+          <div id="seg-mode" role="group" aria-label="Ensemble view"></div>
+          <div id="g-lpmm"><div class="sublabel">LPMM calculation domain (patches are 1/3 of it)</div><div class="segmented fill" id="seg-lpmm" role="group" aria-label="LPMM calculation domain"></div></div>
+          <div id="g-thr"><div class="sublabel">Probability of</div><div class="chips" id="seg-thr" role="group" aria-label="Probability threshold"></div></div>
+        </div>
+      </details>
+      <details class="sec" id="g-window" open>
+        <summary>Accumulation window<span class="hint" id="hint-win"></span><svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in"><div class="segmented fill" id="seg-window" role="group" aria-label="Accumulation window"></div></div>
+      </details>
+      <details class="sec" id="p-members" open>
+        <summary>Members<span class="hint" id="hint-mem"></span><svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in">
+          <div class="sublabel">Included in the mean</div>
+          <div class="chips members" id="seg-members" role="group" aria-label="Members in the member mean"></div>
+          <div class="sublabel">View one member alone</div>
+          <div class="chips" id="seg-single" role="group" aria-label="Single member"></div>
+        </div>
+      </details>
+      <details class="sec" id="p-about">
+        <summary>About this product<svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in"><p class="blurb" id="blurb" style="margin-top:2px"></p></div>
+      </details>
+      <details class="sec" id="p-gis">
+        <summary>Map layers<svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in"><div class="switches" id="seg-gis" role="group" aria-label="Map layers"></div>
+          <p class="note">Map view only (the county lines also show on the small maps); everything switched on appears in the PNG. Roads and cities: Natural Earth 1:10m, so roads are generalised. Towns: GeoNames. Peaks: USGS / Wikipedia.</p></div>
+      </details>
+      <details class="sec" id="p-base" hidden>
+        <summary>Basemap relief<svg class="i"><use href="#i-down"/></svg></summary>
+        <div class="in">
+          <div class="sublabel">Relief over the data</div><div class="segmented fill" id="seg-relief" role="group" aria-label="Relief over the data"></div>
+          <div class="sublabel">Land elevation</div><div class="ramp" id="rp-land"></div><div class="rampl" id="rl-land"></div>
+          <div class="sublabel">Ocean depth</div><div class="ramp" id="rp-ocean"></div><div class="rampl" id="rl-ocean"></div>
+          <div class="sublabel">Lake depth</div><div class="ramp" id="rp-lake"></div><div class="rampl" id="rl-lake"></div>
+          <p class="note">Land is tinted by elevation and hill-shaded, oceans and lakes by depth. The basemap is always under the map, whatever product and layers are shown; the
+            control sets how much of the relief shows through the data colours (it never changes which colour means what). <span id="base-credit"></span></p>
+        </div>
+      </details>
+     </div>
+    </aside>
 </div>
+
+
+<div class="scrim" id="scrim"></div>
+
+<dialog id="dlg-help" aria-labelledby="help-title">
+  <div class="dh"><h2 id="help-title">Shortcuts and about</h2><button type="button" class="icon-btn" id="help-close" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="db">
+    <h3>Keyboard</h3>
+    <ul class="keys">
+      <li>Previous / next time<span><kbd>←</kbd><kbd>→</kbd></span></li>
+      <li>Play / pause<span><kbd>p</kbd><kbd>space</kbd></span></li>
+      <li>Search products<span><kbd>/</kbd><kbd>Ctrl K</kbd></span></li>
+      <li>Hide side panels<span><kbd>h</kbd></span></li>
+      <li>Save the map as a PNG<span><kbd>s</kbd></span></li>
+      <li>Zoom in / out, full view<span><kbd>+</kbd><kbd>-</kbd><kbd>0</kbd></span></li>
+      <li>Pan when zoomed<span><kbd>shift</kbd>+<kbd>arrows</kbd></span></li>
+      <li>This window<span><kbd>?</kbd></span></li>
+    </ul>
+    <p class="note">Scroll wheel, drag, pinch and double-click also work on the map. Click the map to move the point forecast to that spot.</p>
+    <h3>More information</h3>
+    <ul class="links">
+      <li><a href="https://registry.opendata.aws/noaa-rrfs/">RRFS data on NOAA Open Data (AWS)</a></li>
+      <li><a href="https://github.com/aaronperry-dev/rrfs-winterwx-viewer#readme">Products and methods (README)</a></li>
+      <li><a href="https://github.com/aaronperry-dev/rrfs-winterwx-viewer">Source code</a></li>
+      <li>Snow growth (DGZ) science: <a href="https://www.weather.gov/media/mdl/SLR.pdf">NWS MDL Cobb method</a>, <a href="https://vlab.noaa.gov/web/forecast-guide/-/snow-asset-publisher">NOAA snow forecasting guide</a>, <a href="https://www.weather.gov/lmk/winter-precip">NWS winter precipitation</a>, <a href="https://www.weather.gov/bis/winter_diag">DGZ diagnostics</a>, <a href="https://arxiv.org/abs/1211.5555">Nakaya diagram</a> (more in the README)</li>
+    </ul>
+    <h3>About the data</h3>
+    <p class="about"><b id="about-built"></b><br>
+      NOAA/NCEP RRFS v1 ensemble members and REFS mean from the <a href="https://registry.opendata.aws/noaa-rrfs/">NOAA Open Data (AWS S3)</a> bucket,
+      fetched field by field with byte-range requests. The member mean, spread, minimum, maximum, percentiles and probabilities are computed in your browser from the members
+      you leave switched on; the REFS mean is NOAA's own (it also blends time-lagged members and the HRRR). Basemap: terrain and bathymetry from the Mapzen / AWS Terrain Tiles (USGS, NOAA, GEBCO, SRTM), outlines from Natural Earth. Fields that need pressure-level profiles
+      (Kuchera and max-T-aloft snowfall, DGZ metrics, warm nose, gusts, blizzard) exist only for the members. <span id="demo-note"></span>
+    </p>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="pltip" id="pl-tip" hidden></div>
 <div class="tip" id="tip" hidden></div>
 
@@ -358,7 +614,9 @@
 "use strict";
 const $ = (s, el = document) => el.querySelector(s);
 const TZ = "America/New_York";
-const MAP = { x: 25, y: 14, w: 1150, h: 742 };            // map frame inside the 1200 x 836 composition (title lives in the page header)
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+let theme = "auto"; try { theme = localStorage.getItem("rrfs-theme") || "auto"; } catch (e) { /* storage blocked */ }
+const MAP ={ x: 25, y: 14, w: 1150, h: 742 };            // map frame inside the 1200 x 836 composition (title lives in the page header)
 const state = { group: null, product: "snow_kuchera", mode: "mean", thr: null, win: 0, lpmm: 180, frame: 0, layout: "map", on: {}, point: null };
 let D, overlay, countiesImg, landMask, baseImg = null, reliefImg = null, playTimer = null, speed = 3;
 const view = { z: 1, cx: 0.5, cy: 0.5, cells: false };     // zoom and the centre of the visible part of the frame (0..1 across the frame, y down); cells: nearest 3 km cell instead of interpolation
@@ -408,6 +666,9 @@ function seg(el, items, current, onPick, multi) {
     return b;
   }));
 }
+const toastEl = $("#toast"); let toastTimer = 0;
+function toast(text) { toastEl.textContent = text; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200); }
+const ICON = { play: '<svg class="i"><use href="#i-play"/></svg>', pause: '<svg class="i"><use href="#i-pause"/></svg>' };
 
 // ---------------------------------------------------------------- data loading
 async function inflate(url) {
@@ -1728,14 +1989,11 @@ function plumePoint() {                                     // { r, c, label, id
 const plumeProducts = () => D.products.filter(p => p.kind === "cum" && p.unit === "in" && p.key.startsWith("snow") && !p.key.includes("spread") && Object.values(p.available).some(Boolean))
   .sort((a, b) => (b.key === "snow_mean") - (a.key === "snow_mean"));
 const NARROW = matchMedia("(max-width: 1060px)");
-function initPanels() {                                     // on a phone the sidebar panels fold up under their headings; the rarely needed ones start folded
-  for (const h of document.querySelectorAll(".side .panel > h2")) {
-    const panel = h.parentElement, sync = () => h.setAttribute("aria-expanded", String(!panel.classList.contains("collapsed")));
-    h.tabIndex = 0; h.setAttribute("role", "button");
-    h.addEventListener("click", () => { if (!NARROW.matches) return; panel.classList.toggle("collapsed"); sync(); });
-    h.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); h.click(); } });
-    if (/^(Basemap|Export|Keyboard Shortcuts|More Information)$/.test(h.textContent.trim())) panel.classList.add("collapsed");
-    sync();
+function initPanels() {                                     // the option sections are <details>: remember what the person opened or closed
+  for (const d of $$("details.sec")) {
+    let saved = null; try { saved = localStorage.getItem("rrfs-sec-" + d.id); } catch (e) { /* ignore */ }
+    if (saved === "1") d.open = true; else if (saved === "0") d.open = false;
+    d.addEventListener("toggle", () => { try { localStorage.setItem("rrfs-sec-" + d.id, d.open ? "1" : "0"); } catch (e) { /* ignore */ } });
   }
 }
 function initPlumes() {
@@ -1919,7 +2177,7 @@ function buildPlume(k, p, data, pt) {
 }
 const PCOL = dark => dark ? { bg: "#171d26", ink: "#e6edf3", muted: "#9aa3ad", plot: "#2a313c", grid: "#6a7480", day: "#8a95a1", member: "rgba(176,186,198,.8)", mean: "#ffffff", max: "#ff6b6b", min: "#6cb0ff", refs: "#69db7c", box: "#10151c" }
   : { bg: "#ffffff", ink: "#1c2128", muted: "#59636e", plot: "#e4e7eb", grid: "#9aa2ab", day: "#6a737d", member: "rgba(105,114,125,.78)", mean: "#000000", max: "#d62728", min: "#1f6fd4", refs: "#2b8a3e", box: "#ffffff" };
-const darkMode = () => matchMedia("(prefers-color-scheme: dark)").matches;
+const darkMode = () => theme === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : theme === "dark";
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function validOf(h) { const t = new Date(Date.parse(D.cycle) + h * 3600e3); return { hour: t.getUTCHours(), day: `${WD[t.getUTCDay()]} ${String(t.getUTCMonth() + 1).padStart(2, "0")}/${String(t.getUTCDate()).padStart(2, "0")}`, t }; }
 function paintPlume(k) {
@@ -2036,32 +2294,115 @@ function plumeText() {
 
 // ---------------------------------------------------------------- controls
 let ctlKey = "";
-const famLast = {};                                          // (added) the last product viewed in each family: its tab returns there
-function controls() {
-  const p = prod(), groups = D.groups, key = [state.product, state.mode, state.win, state.lpmm, state.thr, state.layout, ...D.members.map(m => state.on[m] ? 1 : 0)].join();
-  if (key === ctlKey) return updateTimeline();              // only the time changed (stepping, playing): keep the buttons, and the keyboard focus on them
-  ctlKey = key;
-  const fams = D.families && D.families.length ? D.families : null;
-  if (fams) {                                               // (added) family tabs on top; the groups of a family (when it has several) in a lighter row; then the products
-    const fam = fams.find(f => f.groups.includes(p.group)) || fams[0], first = g => D.products.find(x => x.group === g);
-    famLast[fam.name] = p.key;
-    seg($("#seg-group"), fams.map(f => ({ value: f.name, label: f.name })), fam.name, name => {
-      const f = fams.find(x => x.name === name), back = famLast[name] && D.products.find(x => x.key === famLast[name]);
-      set({ product: (back || first(f.groups[0])).key });
-    });
-    const gb = $("#seg-groups"); gb.hidden = fam.groups.length < 2;
-    if (!gb.hidden) seg(gb, fam.groups.map(g => ({ value: g, label: g })), p.group, g => set({ product: first(g).key }));
-  } else seg($("#seg-group"), groups.map(g => ({ value: g, label: g })), p.group, g => { const q = D.products.find(x => x.group === g); set({ product: q.key }); });
-  seg($("#seg-product"), D.products.filter(x => x.group === p.group).map(x => ({ value: x.key, label: x.label, title: x.desc })), p.key, k => set({ product: k }));
-  for (const id of ["#seg-group", "#seg-groups", "#seg-product"]) {             // (added) on a phone the rows scroll sideways: bring the chosen tab into view
-    const row = $(id), b = row && row.querySelector('[aria-pressed="true"]');
-    if (b && row.scrollWidth > row.clientWidth + 4) row.scrollLeft = Math.max(0, b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2);
+const famOf = p => (D.families || []).find(f => f.groups.includes(p.group));
+const crumbOf = p => { const f = famOf(p); return !f ? p.group : f.groups.length > 1 && p.group !== f.name ? `${f.name} · ${p.group}` : f.name; };
+// ---- product navigator: families (collapsible) > groups > products, with a search box.  Built once; only the highlighted product changes afterwards.
+const navItems = new Map(); let navFilter = "", navOpenBefore = null, navFirst = true;
+function buildNav() {
+  const tree = $("#navtree"), fams = D.families && D.families.length ? D.families : [{ name: "Products", groups: D.groups }], frag = document.createDocumentFragment();
+  for (const f of fams) {
+    const prods = D.products.filter(x => f.groups.includes(x.group)); if (!prods.length) continue;
+    const det = document.createElement("details"); det.className = "fam"; det.dataset.fam = f.name;
+    det.innerHTML = '<summary><svg class="i"><use href="#i-chev"/></svg><span></span><span class="cnt"></span></summary><div class="items"></div>';
+    det.querySelector("summary span").textContent = f.name; det.querySelector(".cnt").textContent = String(prods.length);
+    const items = det.querySelector(".items");
+    for (const g of f.groups) {
+      const list = prods.filter(x => x.group === g); if (!list.length) continue;
+      if (f.groups.length > 1) { const h = document.createElement("div"); h.className = "gh"; h.textContent = g; items.append(h); }
+      for (const x of list) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "pitem"; b.dataset.key = x.key; b.textContent = x.label;
+        const gone = !Object.values(x.available).some(Boolean);
+        b.title = gone ? `${x.label}: not in the current run's files` : x.desc || x.label; if (gone) b.classList.add("na");
+        items.append(b); navItems.set(x.key, b);
+      }
+    }
+    frag.append(det);
   }
+  const empty = document.createElement("div"); empty.className = "navempty"; empty.id = "navempty"; empty.hidden = true; empty.textContent = "No product matches."; frag.append(empty);
+  tree.replaceChildren(frag);
+  tree.addEventListener("click", e => { const b = e.target.closest(".pitem"); if (b) pickProduct(b.dataset.key); });
+  tree.addEventListener("keydown", e => {                   // arrow keys move through the visible rows
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const rows = $$("summary, .pitem", tree).filter(el => el.offsetParent !== null), i = rows.indexOf(document.activeElement);
+    if (i < 0) return; e.preventDefault(); (rows[i + (e.key === "ArrowDown" ? 1 : -1)] || rows[i]).focus();
+  });
+  const q = $("#nav-q");
+  q.addEventListener("input", () => filterNav(q.value));
+  q.addEventListener("keydown", e => {
+    if (e.key === "Escape") { if (q.value) { q.value = ""; filterNav(""); } else q.blur(); }
+    else if (e.key === "Enter") { const first = $$(".pitem", tree).find(el => el.offsetParent !== null); if (first) { pickProduct(first.dataset.key); q.blur(); } }
+    else if (e.key === "ArrowDown") { const first = $$(".pitem", tree).find(el => el.offsetParent !== null); if (first) { e.preventDefault(); first.focus(); } }
+  });
+}
+function filterNav(text) {
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean), tree = $("#navtree"); let shown = 0;
+  if (words.length && navOpenBefore === null) navOpenBefore = new Set($$(".fam[open]", tree).map(d => d.dataset.fam));
+  for (const det of $$(".fam", tree)) {
+    let any = 0;
+    for (const b of $$(".pitem", det)) {
+      const x = D.products.find(p => p.key === b.dataset.key), hay = `${x.label} ${x.group} ${det.dataset.fam} ${x.key}`.toLowerCase(), ok = words.every(w => hay.includes(w));
+      b.hidden = !ok; if (ok) any++;
+    }
+    for (const h of $$(".gh", det)) h.hidden = words.length > 0;
+    det.hidden = !any; shown += any;
+    if (words.length) det.open = any > 0; else if (navOpenBefore) det.open = navOpenBefore.has(det.dataset.fam) || det.classList.contains("has-active");
+  }
+  if (!words.length) navOpenBefore = null;
+  for (const b of $$(".pitem.hit")) b.classList.remove("hit");
+  if (words.length) { const first = $$(".pitem", tree).find(el => !el.hidden && el.closest(".fam:not([hidden])")); if (first) first.classList.add("hit"); }
+  $("#navempty").hidden = shown > 0 || !words.length;
+}
+function syncNav(p) {                                       // highlight the product, open its family, and mirror it in the phone bar
+  const f = famOf(p), cur = $(".pitem[aria-current]");
+  if (cur && cur.dataset.key !== p.key) cur.removeAttribute("aria-current");
+  const b = navItems.get(p.key); if (b) b.setAttribute("aria-current", "true");
+  for (const det of $$(".fam")) {
+    const mine = !!f && det.dataset.fam === f.name; det.classList.toggle("has-active", mine);
+    if (navFirst) det.open = mine; else if (mine && !navFilter && navOpenBefore === null) det.open = true;
+  }
+  navFirst = false;
+  if (b && !$("#nav-q").value) b.scrollIntoView({ block: "nearest" });
+  $("#pb-fam").textContent = crumbOf(p); $("#pb-name").textContent = p.label;
+}
+function pickProduct(key) {
+  if (key !== state.product) set({ product: key });
+  if (NARROW.matches) { openNav(false); $("#mapcol").scrollIntoView({ block: "start" }); }
+}
+function openNav(on) {
+  document.body.classList.toggle("nav-open", on); $("#btn-nav").setAttribute("aria-expanded", String(NARROW.matches ? on : !document.body.classList.contains("nav-closed")));
+}
+function focusSearch() {
+  if (NARROW.matches) openNav(true); else if (document.body.classList.contains("nav-closed")) toggleNav();
+  document.body.classList.remove("focus"); const q = $("#nav-q"); q.focus(); q.select();
+}
+function toggleNav() {
+  if (NARROW.matches) return openNav(!document.body.classList.contains("nav-open"));
+  const closed = document.body.classList.toggle("nav-closed"); $("#btn-nav").setAttribute("aria-expanded", String(!closed));
+  try { localStorage.setItem("rrfs-nav", closed ? "0" : "1"); } catch (e) { /* ignore */ }
+  if (state.layout === "map") redraw();
+}
+// ---- the ensemble-view chips, grouped (mean / percentiles / uncertainty) instead of one long list of buttons
+const MODE_GROUPS = [["Mean", ["refs", "mean", "pmm", "lpmm", "sam", "samlpm"]], ["Range and percentiles", ["min", "p05", "p10", "p25", "p50", "p75", "p90", "p95", "max"]], ["Uncertainty", ["spread", "prob", "pos"]]];
+function modeChips(p) {
+  const cur = state.mode.startsWith("m0") ? null : state.mode;
+  const items = modesFor(p).filter(([k]) => k !== "mode" || p.nominal).map(([k, , l]) => ({ value: k, label: l, title: modeLabel(k), disabled: k === "refs" && !p.available.refs }));
+  const buckets = p.cat || p.nominal || !hasMembers(p) ? [["View", items]] : MODE_GROUPS.map(([name, keys]) => [name, items.filter(it => keys.includes(it.value))]);
+  const known = new Set(buckets.flatMap(([, a]) => a.map(x => x.value))), other = items.filter(it => !known.has(it.value));
+  if (other.length) buckets.push(["Other", other]);
+  $("#seg-mode").replaceChildren(...buckets.filter(([, a]) => a.length).map(([name, a]) => {
+    const g = document.createElement("div"), cap = document.createElement("div"), row = document.createElement("div");
+    cap.className = "sublabel"; cap.textContent = name; row.className = "chips"; seg(row, a, cur, m => set({ mode: m })); g.append(cap, row); return g;
+  }));
+}
+function controls() {
+  const p = prod(), key = [state.product, state.mode, state.win, state.lpmm, state.thr, state.layout, ...D.members.map(m => state.on[m] ? 1 : 0)].join();
+  if (key === ctlKey) return updateTimeline();              // only the time changed (stepping, playing): keep the controls, and the keyboard focus on them
+  ctlKey = key;
+  syncNav(p);
   $("#g-window").hidden = p.kind !== "cum";
-  seg($("#seg-window"), WINDOWS.map(w => ({ value: w, label: w ? `${w} h` : "Run total", disabled: w === 1 && !p.has1h,
-      title: w === 1 ? "Accumulation in the hour ending at the valid time" : undefined })), state.win, w => set({ win: w }));
-  seg($("#seg-mode"), modesFor(p).map(([k, , l]) => ({ value: k, label: l, title: modeLabel(k), disabled: k === "refs" && !p.available.refs })),
-      state.mode.startsWith("m0") ? null : state.mode, m => set({ mode: m }));
+  seg($("#seg-window"), WINDOWS.map(w => ({ value: w, label: w ? `${w} h` : "Total", disabled: w === 1 && !p.has1h,
+      title: w === 1 ? "Accumulation in the hour ending at the valid time" : w ? `Accumulation over the last ${w} hours` : "Run total" })), state.win, w => set({ win: w }));
+  modeChips(p);
   $("#g-thr").hidden = state.mode !== "prob";
   $("#g-lpmm").hidden = state.mode !== "lpmm" && state.mode !== "samlpm";
   seg($("#seg-lpmm"), [120, 180, 240].map(k => ({ value: k, label: `${k} km` })), state.lpmm, k => set({ lpmm: k }));
@@ -2069,6 +2410,10 @@ function controls() {
   seg($("#seg-members"), D.members.map(m => ({ value: m, label: m, on: state.on[m], disabled: !p.available[m] })), null, m => set({ on: { ...state.on, [m]: !state.on[m] } }), true);
   seg($("#seg-single"), D.members.map(m => ({ value: m, label: m, disabled: !p.available[m] })), state.mode, m => set({ mode: m }));
   seg($("#seg-layout"), [{ value: "map", label: "Map" }, { value: "stamps", label: "All members", disabled: !layoutOk(p, "stamps") }, { value: "pctl", label: "Percentiles", disabled: !layoutOk(p, "pctl") || !!p.cat || !!p.nominal }], state.layout, l => set({ layout: l }));
+  const nOn = activeMembers().length;                        // short summaries in the section headings, so a folded section still says what it is set to
+  $("#hint-stat").textContent = state.mode.startsWith("m0") ? state.mode : modeInfo(state.mode, p)[1];
+  $("#hint-win").textContent = p.kind === "cum" ? (state.win ? `${state.win} h` : "Run total") : "";
+  $("#hint-mem").textContent = `${nOn} of ${D.members.length}`;
   updateTimeline();
 }
 const hhmm = iso => { const t = new Date(iso); return String(t.getUTCHours()).padStart(2, "0") + String(t.getUTCMinutes()).padStart(2, "0"); };
@@ -2076,7 +2421,7 @@ const dayLabel = (iso, short) => { const t = new Intl.DateTimeFormat("en-US", { 
   return short ? t.split(" ")[1] : t; };
 function buildTimeline() {
   const n = D.frames.length, cols = `repeat(${n}, minmax(0, 1fr))`, days = $("#tl-days"), cells = $("#tl-cells");
-  $("#tl-inner").style.minWidth = n * 40 + "px";
+  $("#tl-inner").style.minWidth = n * 34 + "px";
   const rg = $("#tl-range"); rg.max = String(Math.max(0, n - 1)); $("#tl-slide").style.setProperty("--n", String(n)); rg.disabled = n < 2;
   if (!rg.dataset.wired) { rg.dataset.wired = "1"; rg.addEventListener("input", () => set({ frame: +rg.value })); }
   days.style.gridTemplateColumns = cols; cells.style.gridTemplateColumns = cols; days.replaceChildren(); cells.replaceChildren();
@@ -2086,7 +2431,8 @@ function buildTimeline() {
     const el = document.createElement("div"); el.textContent = dayLabel(D.valid[i], j - i < 2); el.style.gridColumn = `${i + 1} / ${j + 2}`; days.append(el); i = j + 1;
   }
   D.frames.forEach((h, f) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = "F" + String(h).padStart(3, "0"); b.title = fmtDate(D.valid[f], "UTC") + " · " + fmtDate(D.valid[f], TZ);
+    const b = document.createElement("button"); b.type = "button"; b.tabIndex = -1; b.textContent = h % 12 === 0 ? "F" + String(h).padStart(3, "0") : "";      // the slider is the keyboard control; the ticks are for the pointer
+    b.title = "F" + String(h).padStart(3, "0") + " · " + fmtDate(D.valid[f], "UTC") + " · " + fmtDate(D.valid[f], TZ); b.setAttribute("aria-label", b.title);
     b.addEventListener("click", () => set({ frame: f }));
     b.addEventListener("pointerenter", e => { if (e.buttons === 1 && e.pointerType === "mouse") set({ frame: f }); });   // drag across the bar
     cells.append(b);
@@ -2097,8 +2443,8 @@ function updateTimeline() {
   for (let i = 0; i < cells.length; i++) { cells[i].classList.toggle("sel", i === f); if (i === f) cells[i].setAttribute("aria-current", "true"); else cells[i].removeAttribute("aria-current"); }
   const rg = $("#tl-range"); if (+rg.value !== f) rg.value = String(f);
   rg.setAttribute("aria-valuetext", `F${String(D.frames[f]).padStart(3, "0")}, ${fmtDate(D.valid[f], TZ)}`);
-  const m = $("#tl-mark"); m.textContent = hhmm(D.valid[f]) + " UTC";
-  m.style.left = `clamp(40px, ${((f + 0.5) / n * 100).toFixed(3)}%, calc(100% - 40px))`;
+  const m = $("#tl-mark"), hm = hhmm(D.valid[f]); m.textContent = `${fcap(f)} · ${hm.endsWith("00") ? hm.slice(0, 2) : hm}Z`;
+  m.style.left = `clamp(46px, ${((f + 0.5) / n * 100).toFixed(3)}%, calc(100% - 46px))`;
   const sel = cells[f]; if (sel && sel.scrollIntoView) { const sc = $(".tl-scroll"), r = sel.getBoundingClientRect(), q = sc.getBoundingClientRect();
     if (r.left < q.left || r.right > q.right) sc.scrollLeft += (r.left + r.right) / 2 - (q.left + q.right) / 2; }
 }
@@ -2114,17 +2460,20 @@ function header(mode) {                                     // the text block of
 }
 function mapHeader(mode) {
   const h = header(mode);
+  $("#mh-crumb").textContent = crumbOf(prod());
   $("#mh-title").textContent = h.title;
   $("#mh-sub").textContent = state.layout === "pctl" ? "Percentiles across the members switched on"
     : state.layout === "stamps" ? (prod().cat ? "REFS, member consensus, strongest member and each member" : "REFS mean, member mean, spread, probability and each member") : h.sub;
-  $("#mh-run").textContent = `Run:   ${h.init}\nValid: ${h.valid} (${h.fh})`;
+  $("#mh-run").innerHTML = `<div>Valid <b>${h.valid}</b> · ${h.fh}</div><div>${h.local} · run ${h.init}</div>`;
 }
 function statusLine() {
   const age = Math.max(0, Math.round((Date.now() - Date.parse(D.generated)) / 60000)), a = age < 90 ? `${age} min ago` : `${Math.round(age / 60)} h ago`;
-  $("#status").innerHTML = `NOAA RRFS ensemble · 3 km · to F${String(D.max_fhr).padStart(3, "0")} · site built ${a}` + (D.demo ? '<span class="chip">synthetic demo data</span>' : "");
+  const st = $("#status"); st.classList.remove("err"); st.title = `NOAA RRFS ensemble · 3 km · to F${String(D.max_fhr).padStart(3, "0")} · site built ${a}`;
+  $("#about-built").textContent = st.title;
+  st.innerHTML = `<span class="txt">Updated ${a}</span>` + (D.demo ? '<span class="chip">synthetic demo data</span>' : "");
   $("#demo-note").textContent = D.demo ? "Showing synthetic demo data, not a real forecast." : "";
   const c = new Date(D.cycle), z = String(c.getUTCHours()).padStart(2, "0") + "Z";
-  $("#sel-date").innerHTML = `<option>${c.toISOString().slice(0, 10)}</option>`; $("#sel-run").innerHTML = `<option>${z}</option>`;
+  $("#sel-date").textContent = c.toISOString().slice(0, 10); $("#sel-run").textContent = z + " run";
 }
 // ---------------------------------------------------------------- the link: ?product=..&fhr=..&region=..&init_datetime=..&valid_datetime=..
 // Rewritten (history.replaceState, no new history entries) whenever the view changes: product, hour, view, zoom, layers, the plume location.  Only what differs from the
@@ -2189,16 +2538,19 @@ $("#btn-prev").addEventListener("click", () => step(-1));
 $("#btn-next").addEventListener("click", () => step(1));
 function step(d) { set({ frame: Math.min(D.frames.length - 1, Math.max(0, state.frame + d)) }); }
 function play(on) {
-  clearInterval(playTimer); playTimer = null; const b = $("#btn-play"); b.textContent = on ? "❚❚" : "▶"; b.setAttribute("aria-label", on ? "Pause" : "Play");
+  clearInterval(playTimer); playTimer = null; const b = $("#btn-play"); b.innerHTML = on ? ICON.pause : ICON.play; b.setAttribute("aria-label", on ? "Pause" : "Play");
   if (on) playTimer = setInterval(() => { if (state.frame >= D.frames.length - 1) set({ frame: 0 }); else step(1); }, Math.round(2100 / speed));
 }
-function setSpeed(d) { speed = Math.min(10, Math.max(1, speed + d)); $("#speed").textContent = speed; if (playTimer) play(true); }
+function setSpeed(d) { speed = Math.min(10, Math.max(1, speed + d)); $("#speed").textContent = speed + "×"; if (playTimer) play(true); }
 $("#btn-play").addEventListener("click", () => play(!playTimer));
 $("#spd-down").addEventListener("click", () => setSpeed(-1));
 $("#spd-up").addEventListener("click", () => setSpeed(1));
 document.addEventListener("keydown", e => {
-  if (e.altKey || e.ctrlKey || e.metaKey || !D || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || !D || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || document.querySelector("dialog[open]")) return;
   const k = e.key;
+  if (k === "/") { e.preventDefault(); focusSearch(); return; }
+  if (k === "?") { $("#dlg-help").showModal(); return; }
+  if (k === "Escape" && document.body.classList.contains("nav-open")) { openNav(false); return; }
   if (state.layout === "map" && (k === "+" || k === "=")) { zoomTo(view.z * 1.6); return; }
   if (state.layout === "map" && (k === "-" || k === "_")) { zoomTo(view.z / 1.6); return; }
   if (state.layout === "map" && k === "0") { Object.assign(view, { z: 1, cx: 0.5, cy: 0.5 }); redraw(); return; }
@@ -2206,9 +2558,9 @@ document.addEventListener("keydown", e => {
   if (k === "ArrowRight" || k === ">" || k === ".") step(1);
   else if (k === "ArrowLeft" || k === "<" || k === ",") step(-1);
   else if (k === "p" || k === "P") play(!playTimer);
-  else if (k === "h" || k === "H") document.body.classList.toggle("hidetop");
+  else if (k === "h" || k === "H") document.body.classList.toggle("focus");
   else if (k === "s" || k === "S") exportPNG();
-  else if (k === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); play(!playTimer); }
+  else if (k === " " && e.target.tagName !== "BUTTON" && e.target.tagName !== "SUMMARY") { e.preventDefault(); play(!playTimer); }
 });
 function cellAt(ev) {
   const cv = $("#map"), rc = cv.getBoundingClientRect(), k = 1200 / rc.width;
@@ -2295,6 +2647,44 @@ $("#z-cells").addEventListener("click", () => { view.cells = !view.cells; redraw
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { plumes(); });
 window.addEventListener("hashchange", () => { readUrl(); render(); });           // an old-style #link typed or pasted into the open page
 
+// ---- page chrome: product drawer / side panels, theme, help, link, notes
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K") && D) { e.preventDefault(); focusSearch(); } });
+$("#btn-nav").addEventListener("click", toggleNav);
+$("#btn-prod").addEventListener("click", () => openNav(true));
+$("#scrim").addEventListener("click", () => openNav(false));
+$("#nav-close").addEventListener("click", () => openNav(false));
+$("#btn-insp").addEventListener("click", () => {
+  const closed = document.body.classList.toggle("insp-closed"); $("#btn-insp").setAttribute("aria-expanded", String(!closed));
+  try { localStorage.setItem("rrfs-insp", closed ? "0" : "1"); } catch (e) { /* ignore */ }
+  if (state.layout === "map" && current) redraw();
+});
+try {
+  if (localStorage.getItem("rrfs-nav") === "0") { document.body.classList.add("nav-closed"); $("#btn-nav").setAttribute("aria-expanded", "false"); }
+  if (localStorage.getItem("rrfs-insp") === "0") { document.body.classList.add("insp-closed"); $("#btn-insp").setAttribute("aria-expanded", "false"); }
+} catch (e) { /* ignore */ }
+NARROW.addEventListener("change", () => { openNav(false); });
+const THEME_UI = { auto: ["#i-auto", "Colour theme: automatic (click for light)", "Theme: automatic"], light: ["#i-sun", "Colour theme: light (click for dark)", "Theme: light"], dark: ["#i-moon", "Colour theme: dark (click for automatic)", "Theme: dark"] };
+function applyTheme() {
+  const r = document.documentElement; if (theme === "auto") delete r.dataset.theme; else r.dataset.theme = theme;
+  const [icon, label, tip] = THEME_UI[theme], b = $("#btn-theme"); b.querySelector("use").setAttribute("href", icon); b.setAttribute("aria-label", label); b.title = tip;
+}
+$("#btn-theme").addEventListener("click", () => {
+  theme = { auto: "light", light: "dark", dark: "auto" }[theme] || "auto"; try { localStorage.setItem("rrfs-theme", theme); } catch (e) { /* ignore */ }
+  applyTheme(); if (D) plumes(); toast(THEME_UI[theme][2]);
+});
+applyTheme();
+const help = $("#dlg-help");
+$("#btn-help").addEventListener("click", () => help.showModal());
+$("#help-close").addEventListener("click", () => help.close());
+help.addEventListener("click", e => { if (e.target === help) help.close(); });
+$("#btn-link").addEventListener("click", async () => {
+  writeUrl();
+  try { await navigator.clipboard.writeText(location.href); toast("Link to this view copied"); } catch (e) { toast("Copy the link from the address bar"); }
+});
+const noteEl = $("#notice"), toggleNote = () => { const o = noteEl.classList.toggle("open"); noteEl.setAttribute("aria-expanded", String(o)); noteEl.title = o ? "Click to fold this note" : "Click to show all of this note"; };
+noteEl.addEventListener("click", toggleNote);
+noteEl.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleNote(); } });
+
 // ---------------------------------------------------------------- start
 (async () => {
   try {
@@ -2313,7 +2703,7 @@ window.addEventListener("hashchange", () => { readUrl(); render(); });          
       if (first === "late") both.then(() => { if (state.layout === "map") redraw(); else render(); });      // slow connection: the map appears first and the basemap joins when it arrives
     }
     buildBasemapPanel();
-    initPlumes(); initPanels();
+    buildNav(); initPlumes(); initPanels();
     if (D.gis) buildGisPanel(); else $("#p-gis").hidden = true;
     updateZoomUI();
     const bits = await inflate(`data/land.bin?v=${D.version}`), n = D.grid.nx * D.grid.ny; landMask = new Uint8Array(n);
@@ -2321,7 +2711,7 @@ window.addEventListener("hashchange", () => { readUrl(); render(); });          
     state.frame = Math.min(state.frame, D.frames.length - 1);
     buildTimeline();
     render();
-  } catch (err) { $("#status").textContent = "Could not load data.json (" + err.message + ")"; }
+  } catch (err) { const st = $("#status"); st.classList.add("err"); st.textContent = "Could not load data.json (" + err.message + ")"; }
 })();
 </script>
 </body>
