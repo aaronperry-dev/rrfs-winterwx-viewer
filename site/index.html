@@ -966,6 +966,28 @@ function bold(ctx, x, y, b, r, size, right) {
   ctx.font = `700 ${size}px system-ui, sans-serif`; ctx.fillText(b, x0, y);
   ctx.font = `400 ${size}px system-ui, sans-serif`; ctx.fillText(r, x0 + bw, y);
 }
+// ---- (added) the crystal-type legend draws a small picture of each habit; one path per kind, traced around the origin in a circle of radius r (the caller strokes it)
+function crystalPath(ctx, kind, r) {
+  const A = Math.PI / 3, X = (x, y) => [x * r, y * r];
+  const rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const poly = (pts, a = 0) => { pts.forEach(([x, y], i) => { const [u, v] = X(...rot(x, y, a)); i ? ctx.lineTo(u, v) : ctx.moveTo(u, v); }); ctx.closePath(); };
+  const seg = (x0, y0, x1, y1, a = 0) => { ctx.moveTo(...X(...rot(x0, y0, a))); ctx.lineTo(...X(...rot(x1, y1, a))); };
+  const hex = s => [0, 1, 2, 3, 4, 5].map(k => [s * Math.cos(k * A - Math.PI / 2), s * Math.sin(k * A - Math.PI / 2)]);
+  ctx.beginPath();
+  if (kind === "column") {                                  // a hexagonal prism seen from the side, tilted
+    const a = -Math.PI / 6;
+    poly([[-.95, 0], [-.62, -.4], [.62, -.4], [.95, 0], [.62, .4], [-.62, .4]], a); seg(-.62, -.4, -.62, .4, a); seg(.62, -.4, .62, .4, a); seg(-.95, 0, .95, 0, a);
+  } else if (kind === "needle") {                           // a long thin rod, pointed at both ends, and a second one across it
+    poly([[-1, 0], [-.8, -.07], [.8, -.07], [1, 0], [.8, .07], [-.8, .07]], -Math.PI / 5); poly([[-.7, 0], [-.55, -.06], [.55, -.06], [.7, 0], [.55, .06], [-.55, .06]], Math.PI / 4.5);
+  } else if (kind === "plate") {                            // a plain hexagonal plate with a faint inner outline
+    poly(hex(.95)); poly(hex(.5));
+  } else if (kind === "sector") {                           // a plate with broad arms: six wide wedges around a small centre
+    poly(hex(.16));
+    for (let k = 0; k < 6; k++) poly([[.2, 0], [.6, -.26], [.95, -.12], [.95, .12], [.6, .26]], k * A);
+  } else {                                                  // dendrite: six arms, each with side branches
+    for (let k = 0; k < 6; k++) { const a = k * A - Math.PI / 2; seg(0, 0, .98, 0, a); for (const [t, l] of [[.3, .34], [.55, .28], [.78, .2]]) { seg(t, 0, t + l * .5, l * .87, a); seg(t, 0, t + l * .5, -l * .87, a); } }
+  }
+}
 function drawLegend(ctx, x, y, w, h, style, fs) {
   if (style.cat) {                                          // four ramps side by side, one per precipitation type, 2.5 dBZ per block from 5 to 75
     const gap = Math.min(14, w * 0.02), cw = (w - gap * 3) / 4, nb = style.levels.length - 1, bw = cw / nb, e0 = style.levels[0], span = style.levels[nb] - e0;
@@ -990,6 +1012,12 @@ function drawLegend(ctx, x, y, w, h, style, fs) {
       const tx = x + (i + .5) * bw; if (i) { ctx.beginPath(); ctx.moveTo(x + i * bw, y); ctx.lineTo(x + i * bw, y + h); ctx.stroke(); }
       let f = fs; ctx.font = `${f}px system-ui, sans-serif`; while (f > 8 && ctx.measureText(style.names[i]).width > bw - 4) { f--; ctx.font = `${f}px system-ui, sans-serif`; }
       ctx.fillText(`${i + 1} ${style.names[i]}`, tx, y + h + 5);
+      if (style.icons && style.icons[i]) {                    // the habit as a small drawing in its colour block: white with a dark edge so it reads on every colour
+        const r = Math.min(h / 2 - 3, bw / 2 - 5);
+        if (r >= 5) { ctx.save(); ctx.translate(tx, y + h / 2); ctx.lineJoin = "round"; ctx.lineCap = "round";
+          crystalPath(ctx, style.icons[i], r); ctx.lineWidth = Math.max(2.6, r / 3.2); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.stroke();
+          ctx.lineWidth = Math.max(1.2, r / 7); ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.restore(); }
+      }
     }
     return;
   }
