@@ -21,7 +21,7 @@
     --warn-bg: #fff6dc; --warn-ink: #6a4b00; --warn-line: #efd88c;
     --shadow: 0 1px 2px rgba(15, 26, 43, .06), 0 6px 20px rgba(15, 26, 43, .07);
     --shadow-lg: 0 10px 40px rgba(15, 26, 43, .22);
-    --top: 52px; --navw: 264px; --inspw: 328px; --r: 12px;
+    --top: 48px; --navw: 244px; --inspw: 292px; --r: 12px;
     --ease: cubic-bezier(.2, .7, .2, 1);
   }
   :root[data-theme="dark"] {
@@ -90,8 +90,8 @@
   .nav, .insp { position: sticky; top: var(--top); height: calc(100dvh - var(--top)); overflow: auto; background: var(--panel); scrollbar-width: thin; overscroll-behavior: contain; }
   .nav { border-right: 1px solid var(--line); }
   .insp { border-left: 1px solid var(--line); }
-  .center { min-width: 0; padding: 16px 20px 28px; }
-  .mapcol { padding-bottom: 14px; }
+  .center { min-width: 0; padding: 10px 20px 28px; }
+  .mapcol { padding-bottom: 10px; }
 
   /* ============================================================ product navigator */
   .navsearch { position: sticky; top: 0; z-index: 2; padding: 12px 12px 8px; background: var(--panel); }
@@ -126,14 +126,14 @@
   @keyframes fadein { from { opacity: 0; transform: translateY(-3px); } }
 
   /* ============================================================ map header */
-  .maphead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin: 0 0 12px; }
-  .mh-l { min-width: 0; flex: 1 1 320px; }
-  .crumb { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-ink); font-weight: 700; margin-bottom: 2px; }
-  #mh-title { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 750; letter-spacing: -.015em; }
-  #mh-sub { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); }
-  .mh-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
-  #mh-run { font-size: 12px; line-height: 1.5; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
-  #mh-run b { color: var(--ink); font-weight: 650; }
+  .maphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; margin: 0 0 8px; min-height: 34px; }
+  .mh-l { min-width: 0; flex: 1 1 300px; }
+  .ttl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+  .crumb { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent-bg); font-weight: 700; padding: 2px 8px; border-radius: 999px; align-self: center; white-space: nowrap; }
+  #mh-title { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 750; letter-spacing: -.015em; }
+  #mh-sub { margin: 0; font-size: 13px; color: var(--muted); }
+  .pl-read { flex: none; width: 168px; line-height: 1.3; }
+  #mh-run { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .tools { display: flex; align-items: center; gap: 6px; }
   .segmented { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
   .segmented button { padding: 5px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); transition: background .12s, color .12s, box-shadow .12s; white-space: nowrap; }
@@ -144,7 +144,7 @@
   .segmented.fill button { padding: 6px 4px; text-align: center; }
 
   /* ============================================================ map */
-  .mapcard { position: relative; width: min(100%, calc((100dvh - var(--chrome, 284px)) * 1200 / 836)); min-width: min(100%, 420px); aspect-ratio: 1200 / 836; margin: 0 auto;
+  .mapcard { position: relative; width: min(100%, calc((100dvh - var(--chrome, 172px)) * 1200 / 836)); min-width: min(100%, 420px); aspect-ratio: 1200 / 836; margin: 0 auto;
              background: #fff; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
   .mapcard canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
   .mapcard canvas.drag { cursor: grabbing; }
@@ -160,18 +160,22 @@
   .zoomctl button:disabled { opacity: .35; cursor: default; }
   .zoomctl button[aria-pressed="true"] { background: var(--accent); color: #fff; }
   .zoomctl .zr { text-align: center; font: 700 10.5px/1 var(--font); color: #5a6678; padding: 6px 0; font-variant-numeric: tabular-nums; }
-  .notice { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 12px 0 0; padding: 9px 14px 9px 38px; border-radius: 10px; position: relative; cursor: pointer;
-            background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); font-size: 12.5px; line-height: 1.5; }
-  .notice::before { content: "i"; position: absolute; left: 12px; top: 9px; width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid currentColor; font: italic 700 11px/14px Georgia, serif; text-align: center; }
-  .notice.open { -webkit-line-clamp: unset; }
+  .mapcol { position: relative; }
+  .notice { display: none; position: absolute; z-index: 6; top: 44px; left: 0; right: 0; max-width: 700px; margin: 0; padding: 11px 16px 12px 40px; border-radius: 12px; cursor: pointer;
+            background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn-line); box-shadow: var(--shadow-lg); font-size: 12.5px; line-height: 1.55; }
+  .notice.open { display: block; }
+  .notice::before { content: "i"; position: absolute; left: 13px; top: 11px; width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid currentColor; font: italic 700 11px/14px Georgia, serif; text-align: center; }
+  #btn-note { display: none; position: relative; }
+  .mapcol:has(#notice:not([hidden])) #btn-note { display: inline-grid; }
+  .mapcol:has(#notice:not([hidden])) #btn-note::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e8a020; box-shadow: 0 0 0 2px var(--panel); }
   .tip { position: fixed; z-index: 60; pointer-events: none; padding: 4px 9px; border-radius: 8px; background: rgba(16, 21, 28, .92); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
 
   /* ============================================================ time player */
-  .player { position: sticky; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 14px; margin: 0 -20px -28px; padding: 10px 20px 12px; background: var(--panel);
+  .player { position: sticky; bottom: 0; z-index: 8; display: flex; align-items: center; gap: 14px; margin: 0 -20px -28px; padding: 6px 20px 8px; background: var(--panel);
             border-top: 1px solid var(--line); box-shadow: 0 -8px 24px rgba(15, 26, 43, .06); }
   .pl-ctrl { display: flex; align-items: center; gap: 4px; flex: none; }
   .pl-ctrl .icon-btn { width: 34px; height: 34px; }
-  #btn-play { width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .1s, background .12s; }
+  #btn-play { width: 40px; height: 40px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 45%, transparent); transition: transform .1s, background .12s; }
   #btn-play:hover { background: var(--accent-ink); color: #fff; }
   #btn-play:active { transform: scale(.94); }
   #btn-play .i { width: 18px; height: 18px; }
@@ -179,17 +183,16 @@
   .tl-scroll::-webkit-scrollbar { display: none; }
   #tl-inner { position: relative; }
   #tl-days, #tl-cells { display: grid; }
-  #tl-days div { font-size: 11px; font-weight: 650; text-align: left; padding: 0 0 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); border-left: 1px solid var(--line2); letter-spacing: .02em; }
+  #tl-days div { font-size: 11px; font-weight: 650; text-align: left; padding: 0 0 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); border-left: 1px solid var(--line2); letter-spacing: .02em; }
   #tl-days div:first-child { border-left-color: transparent; }
-  #tl-mrow { position: relative; height: 24px; }
-  #tl-mark { position: absolute; top: 2px; transform: translateX(-50%); background: var(--ink); color: var(--panel); border-radius: 7px; padding: 2px 8px; font: 650 11.5px/1.5 var(--font); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; transition: left .12s var(--ease); }
-  #tl-mark::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 1px; z-index: -1; }
-  #tl-cells button { display: block; width: 100%; height: 16px; padding: 0; border-left: 1px solid var(--line2); background: transparent; color: var(--muted); font: 600 10px/16px var(--font); text-align: left; text-indent: 4px; overflow: hidden; transition: background .1s; }
+  #tl-mrow { position: static; }
+  #tl-mark { font: 700 16px/1.3 var(--font); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #tl-cells button { display: block; width: 100%; height: 14px; padding: 0; border-left: 1px solid var(--line2); background: transparent; color: var(--muted); font: 600 10px/14px var(--font); text-align: left; text-indent: 4px; overflow: hidden; transition: background .1s; }
   #tl-cells button:first-child { border-left-color: transparent; }
   #tl-cells button:hover:not(.sel) { background: var(--hover); }
   #tl-cells button.sel { background: var(--accent-bg); color: var(--accent-ink); }
   /* the slider: its thumb centre runs from the middle of the first hour cell to the middle of the last one, so it stays over the cell it selects */
-  #tl-slide { --thumb: 18px; --n: 1; padding-top: 2px; }
+  #tl-slide { --thumb: 18px; --n: 1; padding-top: 0; }
   #tl-range { appearance: none; -webkit-appearance: none; display: block; height: 22px; margin: 0 0 0 calc(50% / var(--n) - var(--thumb) / 2); width: calc(100% * (var(--n) - 1) / var(--n) + var(--thumb));
               background: transparent; cursor: pointer; touch-action: pan-y; }
   #tl-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
@@ -329,7 +332,7 @@
   .prodbar { display: none; }
 
   /* ============================================================ narrower than a laptop: the navigator becomes a drawer, controls stack under the map */
-  @media (max-width: 1500px) { :root { --navw: 244px; --inspw: 304px; } }
+  @media (max-width: 1500px) { :root { --navw: 232px; --inspw: 284px; } }
   @media (max-width: 1060px) {
     :root { --top: 52px; }
     .brand small { display: none; }
@@ -355,8 +358,7 @@
     .prodbar .i { color: var(--muted); }
     #btn-insp { display: none; }
     .crumb { display: none; }
-    .mh-r { width: 100%; flex-direction: row-reverse; justify-content: space-between; align-items: center; flex-wrap: wrap; }
-    #mh-run { text-align: left; }
+    .pl-read { width: auto; flex: 1; }
     #stamps, #stamps.pctl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tl-scroll { order: 3; flex-basis: 100%; }
     .player { gap: 10px; }
@@ -365,9 +367,8 @@
   @media (max-width: 720px) {
     .runpill, .brand small, .status:not(.err) { display: none; }
     .zoomctl button { height: 30px; width: 34px; }
-    .mh-r { flex-direction: column; align-items: flex-start; }
     .brand h1 { font-size: 14px; }
-    #mh-title { font-size: 19px; }
+    #mh-title { font-size: 18px; }
     .switches { grid-template-columns: 1fr; }
     .keys { grid-template-columns: 1fr; }
     #stamps, #stamps.pctl { gap: 8px; }
@@ -396,6 +397,7 @@
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1 1-1.1 1.8M12 17h.01"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
@@ -430,14 +432,12 @@
     <!-- ---------------------------------------------------------------- map -->
     <section class="mapcol" id="mapcol" aria-label="Map">
       <div class="maphead">
-        <div class="mh-l"><div class="crumb" id="mh-crumb"></div><h2 id="mh-title"></h2><p id="mh-sub"></p></div>
-        <div class="mh-r">
-          <div class="tools">
+        <div class="mh-l"><div class="ttl"><span class="crumb" id="mh-crumb"></span><h2 id="mh-title"></h2><p id="mh-sub"></p></div></div>
+        <div class="tools">
             <div class="segmented" id="seg-layout" role="group" aria-label="Layout"></div>
+            <button type="button" class="icon-btn" id="btn-note" aria-label="Notes about this view" title="Notes about this view"><svg class="i"><use href="#i-info"/></svg></button>
             <button type="button" class="icon-btn" id="btn-link" aria-label="Copy a link to this view" title="Copy a link to this view"><svg class="i"><use href="#i-link"/></svg></button>
             <button type="button" class="icon-btn" id="btn-png" disabled aria-label="Download the map as a PNG" title="Download the map as a PNG, with title, init time and valid time (s)"><svg class="i"><use href="#i-dl"/></svg></button>
-          </div>
-          <div id="mh-run"></div>
         </div>
       </div>
       <div id="mapwrap">
@@ -450,7 +450,7 @@
             <div class="zr" id="z-read" aria-live="polite">1&times;</div>
           </div><div class="msg" id="msg" role="status" hidden></div></div>
       </div>
-      <p class="notice" id="notice" role="button" tabindex="0" aria-expanded="false" title="Click to show all of this note" hidden></p>
+      <p class="notice" id="notice" role="button" tabindex="0" aria-expanded="false" title="Click to close" hidden></p>
       <section id="stampwrap" hidden>
         <div id="stamplegend"><canvas id="slegend" width="1200" height="96"></canvas></div>
         <div id="stamps"></div>
@@ -507,10 +507,10 @@
         <button type="button" id="btn-play" aria-label="Play" title="Play / pause (space)"><svg class="i"><use href="#i-play"/></svg></button>
         <button type="button" class="icon-btn" id="btn-next" aria-label="Next time" title="Next time (→)"><svg class="i"><use href="#i-next"/></svg></button>
       </div>
+      <div class="pl-read"><div id="tl-mrow"><div id="tl-mark"></div></div><div id="mh-run"></div></div>
       <div class="tl-scroll">
         <div id="tl-inner">
           <div id="tl-days"></div>
-          <div id="tl-mrow"><div id="tl-mark"></div></div>
           <div id="tl-cells" role="group" aria-label="Forecast hour"></div>
           <div id="tl-slide"><input type="range" id="tl-range" min="0" max="0" step="1" value="0" aria-label="Forecast time slider"></div>
         </div>
@@ -2464,7 +2464,7 @@ function mapHeader(mode) {
   $("#mh-title").textContent = h.title;
   $("#mh-sub").textContent = state.layout === "pctl" ? "Percentiles across the members switched on"
     : state.layout === "stamps" ? (prod().cat ? "REFS, member consensus, strongest member and each member" : "REFS mean, member mean, spread, probability and each member") : h.sub;
-  $("#mh-run").innerHTML = `<div>Valid <b>${h.valid}</b> · ${h.fh}</div><div>${h.local} · run ${h.init}</div>`;
+  $("#mh-run").textContent = h.local; $("#mh-run").title = `Valid ${h.valid} (${h.fh}) · run ${h.init}`;
 }
 function statusLine() {
   const age = Math.max(0, Math.round((Date.now() - Date.parse(D.generated)) / 60000)), a = age < 90 ? `${age} min ago` : `${Math.round(age / 60)} h ago`;
@@ -2681,8 +2681,8 @@ $("#btn-link").addEventListener("click", async () => {
   writeUrl();
   try { await navigator.clipboard.writeText(location.href); toast("Link to this view copied"); } catch (e) { toast("Copy the link from the address bar"); }
 });
-const noteEl = $("#notice"), toggleNote = () => { const o = noteEl.classList.toggle("open"); noteEl.setAttribute("aria-expanded", String(o)); noteEl.title = o ? "Click to fold this note" : "Click to show all of this note"; };
-noteEl.addEventListener("click", toggleNote);
+const noteEl = $("#notice"), toggleNote = () => { const o = noteEl.classList.toggle("open"); noteEl.setAttribute("aria-expanded", String(o)); noteEl.title = "Click to close"; };
+noteEl.addEventListener("click", toggleNote); $("#btn-note").addEventListener("click", toggleNote);
 noteEl.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleNote(); } });
 
 // ---------------------------------------------------------------- start
