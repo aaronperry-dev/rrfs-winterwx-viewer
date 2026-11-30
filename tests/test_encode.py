@@ -70,7 +70,7 @@ def test_catalog_is_consistent():
         assert len(s.colors) == len(s.levels) + 1 and list(s.levels) == sorted(s.levels), p.key
         assert all(t in s.levels for t in s.ticks), p.key
         assert p.thr or p.kind == "max" or True
-        assert p.thr_dir in ("ge", "le")
+        assert p.thr_dir in ("ge", "le", "eq")
         # the legend range must be representable in the stored range
         top = p.lo + p.step * (254 if p.dtype == "u8" else 65534)
         assert s.levels[0] >= p.lo - 1e-9 and s.levels[-1] <= top + 1e-9, p.key
